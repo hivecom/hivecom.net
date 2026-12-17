@@ -2,6 +2,7 @@
 import { Button, pushToast } from '@dolanske/vui'
 
 import SharedErrorToast from '@/components/Shared/ErrorToast.vue'
+import { messageFromError } from '@/lib/utils/common'
 
 const props = withDefaults(defineProps<{ redirectTo?: string, expand?: boolean }>(), {
   redirectTo: '/profile/settings',
@@ -101,7 +102,7 @@ async function connectDiscord() {
   }
   catch (err) {
     console.error('Error initiating Discord connection:', err)
-    showErrorToast(err instanceof Error ? err.message : 'Unable to begin Discord connection.')
+    showErrorToast(messageFromError(err, 'Unable to begin Discord connection.'))
   }
   finally {
     if (!redirected)

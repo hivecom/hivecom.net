@@ -5,6 +5,7 @@ import ConfirmModal from '@/components/Shared/ConfirmModal.vue'
 import { usePasskeyBus } from '@/composables/usePasskeyBus'
 import { useBreakpoint } from '@/lib/mediaQuery'
 import { deletePasskey, isPasskeySupported, listPasskeys, registerPasskey, renamePasskey } from '@/lib/passkey'
+import { messageFromError } from '@/lib/utils/common'
 
 const isBelowSmall = useBreakpoint('<s')
 const supabase = useSupabaseClient()
@@ -40,7 +41,7 @@ async function loadPasskeys() {
     dispatchPasskeysChanged({ count: passkeys.value.length })
   }
   catch (err) {
-    passkeyError.value = err instanceof Error ? err.message : 'Failed to load passkeys.'
+    passkeyError.value = messageFromError(err, 'Failed to load passkeys.')
   }
   finally {
     loading.value = false
@@ -65,7 +66,7 @@ async function addPasskey() {
     if (err instanceof DOMException && (err.name === 'NotAllowedError' || err.name === 'AbortError'))
       return
 
-    passkeyError.value = err instanceof Error ? err.message : 'Failed to register passkey.'
+    passkeyError.value = messageFromError(err, 'Failed to register passkey.')
   }
   finally {
     enrolling.value = false
@@ -102,7 +103,7 @@ async function saveRename() {
     renameState.open = false
   }
   catch (err) {
-    renameState.error = err instanceof Error ? err.message : 'Failed to rename passkey.'
+    renameState.error = messageFromError(err, 'Failed to rename passkey.')
   }
   finally {
     renameState.saving = false
@@ -128,7 +129,7 @@ async function removeSelectedPasskey() {
     removeModalOpen.value = false
   }
   catch (err) {
-    removeError.value = err instanceof Error ? err.message : 'Failed to remove passkey.'
+    removeError.value = messageFromError(err, 'Failed to remove passkey.')
   }
   finally {
     removeLoading.value = false

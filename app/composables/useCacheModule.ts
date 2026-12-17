@@ -1,5 +1,6 @@
 import type { CacheConfig } from './useCache'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { messageFromError } from '@/lib/utils/common'
 import { useCache } from './useCache'
 
 // Shared by every instance so concurrent callers with the same namespace and key
@@ -57,13 +58,7 @@ export function useCacheModule(config: CacheConfig = {}) {
         return result
       })
       .catch((err: unknown) => {
-        // PostgrestError is a plain object, not an Error, so check for a message.
-        const message
-          = err instanceof Error
-            ? err.message
-            : (err !== null && typeof err === 'object' && 'message' in err && typeof (err as Record<string, unknown>).message === 'string')
-                ? (err as Record<string, unknown>).message as string
-                : `Failed to fetch ${key}`
+        const message = messageFromError(err, `Failed to fetch ${key}`)
         error.value = message
         return null
       })

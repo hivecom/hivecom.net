@@ -5,6 +5,7 @@ import { computed, onBeforeMount, ref, watch } from 'vue'
 import KPICard from '@/components/Admin/KPICard.vue'
 import KPIContainer from '@/components/Admin/KPIContainer.vue'
 import { useEmailAdmin } from '@/composables/useEmailAdmin'
+import { messageFromError } from '@/lib/utils/common'
 
 const { fetchOverview } = useEmailAdmin()
 
@@ -25,7 +26,7 @@ async function fetchStatus() {
     overviewModel.value = overview.value
   }
   catch (error: unknown) {
-    errorMessage.value = error instanceof Error ? error.message : 'Unable to load email status'
+    errorMessage.value = messageFromError(error, 'Unable to load email status')
   }
   finally {
     loading.value = false

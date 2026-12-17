@@ -6,6 +6,7 @@ import { computed, ref, watch } from 'vue'
 import { useSupabaseClient, useSupabaseUser } from '#imports'
 import FileUpload from '@/components/Shared/FileUpload.vue'
 import { ARCHIVE_EXTENSIONS, BUCKET_SIZE_LIMITS, CMS_BUCKET_ID, formatBytes, getBucketAcceptAttr, getBucketDescription, getBucketLabel, isFileAllowedForBucket, joinAssetPath, normalizePrefix } from '@/lib/storageAssets'
+import { messageFromError } from '@/lib/utils/common'
 
 const props = withDefaults(defineProps<Props>(), {
   canUpload: false,
@@ -112,7 +113,7 @@ async function handleUpload() {
   }
   catch (error: unknown) {
     console.error('Failed to upload assets', error)
-    errorMessage.value = error instanceof Error ? error.message : 'Failed to upload assets'
+    errorMessage.value = messageFromError(error, 'Failed to upload assets')
   }
   finally {
     uploading.value = false

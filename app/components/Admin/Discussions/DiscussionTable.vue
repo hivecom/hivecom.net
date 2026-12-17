@@ -19,7 +19,7 @@ import UserLink from '@/components/Shared/UserLink.vue'
 import { useDiscussionCache } from '@/composables/useDiscussionCache'
 import { getUserActivityStatus } from '@/lib/lastSeen'
 import { useBreakpoint } from '@/lib/mediaQuery'
-import { getRouteQueryString } from '@/lib/utils/common'
+import { getRouteQueryString, messageFromError } from '@/lib/utils/common'
 
 interface SelectOption {
   label: string
@@ -337,7 +337,7 @@ async function fetchDiscussions() {
     totalCount.value = rows[0]?.total_count ?? 0
   }
   catch (err) {
-    errorMessage.value = err instanceof Error ? err.message : 'Failed to load discussions'
+    errorMessage.value = messageFromError(err, 'Failed to load discussions')
   }
   finally {
     initialLoad.value = false
@@ -459,7 +459,7 @@ async function handleBulkAction(action: 'archive' | 'lock' | 'delete') {
   }
   catch (error) {
     pushToast('Bulk action failed', {
-      description: error instanceof Error ? error.message : 'Unknown error',
+      description: messageFromError(error, 'Unknown error'),
     })
   }
   finally {

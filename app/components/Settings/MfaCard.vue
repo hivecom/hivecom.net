@@ -9,6 +9,7 @@ import { usePasskeyBus } from '@/composables/usePasskeyBus'
 import { useUserId } from '@/composables/useUserId'
 import { useBreakpoint } from '@/lib/mediaQuery'
 import { isPasskeySupported, listPasskeys } from '@/lib/passkey'
+import { messageFromError } from '@/lib/utils/common'
 
 interface MfaFactor {
   id: string
@@ -97,10 +98,6 @@ const mfaStatusBadge = computed(() => {
     : { variant: 'warning' as const, label: 'Recommended' }
 })
 const mfaStatusIcon = computed(() => (hasVerifiedTotp.value ? 'ph:shield-check' : 'ph:shield-warning'))
-
-function resolveErrorMessage(error: unknown, fallback: string) {
-  return error instanceof Error ? error.message : fallback
-}
 
 function factorTypeLabel(factorType: MfaFactor['factor_type']) {
   if (factorType === 'totp')
@@ -200,7 +197,7 @@ async function loadMfaFactors() {
     mfaFactors.value = factors as MfaFactor[]
   }
   catch (error) {
-    mfaError.value = resolveErrorMessage(error, 'Unable to load multi-factor status.')
+    mfaError.value = messageFromError(error, 'Unable to load multi-factor status.')
   }
   finally {
     mfaLoading.value = false
@@ -283,7 +280,7 @@ async function startTotpEnrollment() {
     await loadMfaFactors()
   }
   catch (error) {
-    totpError.value = resolveErrorMessage(error, 'Unable to start authenticator setup.')
+    totpError.value = messageFromError(error, 'Unable to start authenticator setup.')
   }
   finally {
     totpSetup.enrolling = false
@@ -306,7 +303,7 @@ async function cancelTotpEnrollment() {
     await loadMfaFactors()
   }
   catch (error) {
-    totpError.value = resolveErrorMessage(error, 'Unable to cancel authenticator setup.')
+    totpError.value = messageFromError(error, 'Unable to cancel authenticator setup.')
   }
 }
 
@@ -350,7 +347,7 @@ async function verifyTotpEnrollment() {
     await loadMfaFactors()
   }
   catch (error) {
-    totpError.value = resolveErrorMessage(error, 'Unable to verify the provided code. Double-check it and try again.')
+    totpError.value = messageFromError(error, 'Unable to verify the provided code. Double-check it and try again.')
   }
   finally {
     totpSetup.verifying = false
@@ -437,7 +434,7 @@ async function removeSelectedFactor() {
       beginStepUpRemoval(factor)
       return
     }
-    removeFactorError.value = resolveErrorMessage(error, 'Unable to remove this MFA device right now.')
+    removeFactorError.value = messageFromError(error, 'Unable to remove this MFA device right now.')
   }
   finally {
     removeFactorLoading.value = false
@@ -501,7 +498,7 @@ async function verifyStepUpAndRemove() {
     removeFactorTarget.value = null
   }
   catch (error) {
-    mfaStepUp.error = resolveErrorMessage(error, 'Unable to verify the code. Double-check it and try again.')
+    mfaStepUp.error = messageFromError(error, 'Unable to verify the code. Double-check it and try again.')
   }
   finally {
     mfaStepUp.verifying = false

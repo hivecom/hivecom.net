@@ -7,7 +7,7 @@ import ContainerTable from '@/components/Admin/Network/ContainerTable.vue'
 import GameserverTable from '@/components/Admin/Network/GameServerTable.vue'
 import ServerTable from '@/components/Admin/Network/ServerTable.vue'
 import { useAdminPermissions } from '@/composables/useAdminPermissions'
-import { getRouteQueryString } from '@/lib/utils/common'
+import { getRouteQueryString, messageFromFunctionError } from '@/lib/utils/common'
 
 definePageMeta({ layout: 'admin' })
 
@@ -58,20 +58,14 @@ function handleRefreshSignal(value: number) {
 }
 
 async function handleContainerControl(container: ContainerWithServer, action: 'start' | 'stop' | 'restart') {
-  try {
-    const endpoint = `admin-docker-control-container-${action}/${container.name}`
-    const { error } = await supabase.functions.invoke(endpoint, {
-      method: 'POST',
-    })
+  const endpoint = `admin-docker-control-container-${action}/${container.name}`
+  const { error } = await supabase.functions.invoke(endpoint, {
+    method: 'POST',
+  })
 
-    if (error)
-      throw error
-
-    // Container state will be updated by the component itself
-  }
-  catch (error) {
-    console.error('Container control error:', error)
-  }
+  // Thrown so the table can report it. The table refreshes container state itself.
+  if (error)
+    throw new Error(await messageFromFunctionError(error, 'Please try again.'))
 }
 </script>
 

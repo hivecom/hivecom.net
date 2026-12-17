@@ -11,6 +11,7 @@ import UserLink from '@/components/Shared/UserLink.vue'
 import { useAdminPermissions } from '@/composables/useAdminPermissions'
 import { useDepot } from '@/composables/useDepot'
 import { formatBytes } from '@/lib/storageAssets'
+import { messageFromError } from '@/lib/utils/common'
 
 // Refetch when a delete elsewhere on the page changes the totals.
 const refreshSignal = defineModel<number>('refreshSignal', { default: 0 })
@@ -51,7 +52,7 @@ async function fetchUploaders() {
     total.value = count
   }
   catch (err) {
-    errorMessage.value = err instanceof Error ? err.message : 'Could not load uploaders'
+    errorMessage.value = messageFromError(err, 'Could not load uploaders')
     users.value = []
     total.value = 0
   }
@@ -125,7 +126,7 @@ async function confirmWipe() {
     refreshSignal.value++
   }
   catch (err) {
-    pushToast(err instanceof Error ? err.message : 'Could not wipe uploads')
+    pushToast(messageFromError(err, 'Could not wipe uploads'))
   }
   finally {
     wiping.value = false

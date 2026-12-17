@@ -3,6 +3,7 @@ import type { NotificationRow } from '@/composables/useDataNotifications'
 import type { Database } from '@/types/database.types'
 import { Button, Flex } from '@dolanske/vui'
 import { sourceIcon } from '@/composables/useDataNotifications'
+import { messageFromError } from '@/lib/utils/common'
 import NotificationCard from './NotificationCard.vue'
 import NotificationCardEmpty from './NotificationCardEmpty.vue'
 import NotificationCardError from './NotificationCardError.vue'
@@ -108,7 +109,7 @@ async function load() {
     loaded.value = true
   }
   catch (err) {
-    error.value = err instanceof Error ? err.message : 'Failed to load read notifications'
+    error.value = messageFromError(err, 'Failed to load read notifications')
   }
   finally {
     loading.value = false

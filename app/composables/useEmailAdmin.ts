@@ -1,5 +1,6 @@
 import type { Database } from '@/types/database.types'
 import { useSupabaseClient } from '#imports'
+import { messageFromFunctionError } from '@/lib/utils/common'
 
 // SES send quota for the rolling 24 hour window. Every field degrades to null
 // when SES omits it, so the cards have to cope with "unknown" rather than 0.
@@ -107,34 +108,13 @@ type EdgeEnvelope<T> = T & { success: boolean, error?: string }
 export function useEmailAdmin() {
   const supabase = useSupabaseClient<Database>()
 
-  // invoke wraps any non-2xx in an error whose context is the raw Response, so
-  // the function's own { error } body is one json() away. Without this every
-  // failure reads "Edge Function returned a non-2xx status code".
-  async function messageFor(error: unknown, fallback: string): Promise<string> {
-    if (error !== null && typeof error === 'object' && 'context' in error) {
-      const context = error.context
-      if (context instanceof Response) {
-        try {
-          const body = await context.clone().json() as { error?: string, message?: string }
-          const message = body.error ?? body.message
-          if (message)
-            return message
-        }
-        catch {
-          // Not a json body, fall through to the generic message.
-        }
-      }
-    }
-    return error instanceof Error && error.message ? error.message : fallback
-  }
-
   async function invokeEdge<T>(name: string, body: Record<string, unknown>, fallback: string): Promise<T> {
     const response = await supabase.functions.invoke<T>(name, { method: 'POST', body })
 
     // invoke types its error as any, so it gets pinned to unknown before use.
     const invokeError: unknown = response.error
     if (invokeError)
-      throw new Error(await messageFor(invokeError, fallback))
+      throw new Error(await messageFromFunctionError(invokeError, fallback))
 
     const data = response.data
     if (!data)

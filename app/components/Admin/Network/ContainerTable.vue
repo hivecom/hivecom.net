@@ -3,7 +3,7 @@ import type { QueryData } from '@supabase/supabase-js'
 
 import type { Ref } from 'vue'
 
-import { Alert, Button, defineTable, DropdownItem, Flex, Pagination, Table } from '@dolanske/vui'
+import { Alert, Button, defineTable, DropdownItem, Flex, Pagination, pushToast, Table } from '@dolanske/vui'
 import { computed, inject, ref, watch } from 'vue'
 
 import TableSkeleton from '@/components/Admin/Shared/TableSkeleton.vue'
@@ -14,6 +14,7 @@ import TableContainer from '@/components/Shared/TableContainer.vue'
 import TimestampDate from '@/components/Shared/TimestampDate.vue'
 import { getContainerStatus } from '@/lib/containerStatus'
 import { useBreakpoint } from '@/lib/mediaQuery'
+import { messageFromError } from '@/lib/utils/common'
 import ContainerActions from './ContainerActions.vue'
 import ContainerDetails from './ContainerDetails.vue'
 import ContainerFilters from './ContainerFilters.vue'
@@ -327,7 +328,7 @@ async function fetchContainers() {
     refreshSignal.value = (refreshSignal.value || 0) + 1
   }
   catch (error: unknown) {
-    errorMessage.value = error instanceof Error ? error.message : 'An error occurred while loading containers'
+    errorMessage.value = messageFromError(error, 'An error occurred while loading containers')
   }
   finally {
     initialLoad.value = false
@@ -393,6 +394,10 @@ async function handleControl(container: ContainerWithServer, action: 'start' | '
   }
   catch (error) {
     console.error(`Error with action ${action} for container ${container.name}:`, error)
+
+    pushToast(`Failed to ${action} container`, {
+      description: messageFromError(error, 'Please try again.'),
+    })
   }
   finally {
     // Keep restart loading briefly so UI doesn't flash as stopped before telemetry catches up
@@ -445,10 +450,10 @@ async function handlePrune(container: ContainerWithServer) {
   catch (error: unknown) {
     console.error(`Error pruning container ${container.name}:`, error)
 
-    errorMessage.value = error instanceof Error ? error.message : 'Failed to prune container'
-    setTimeout(() => {
-      errorMessage.value = ''
-    }, 5000)
+    // A toast leaves the details modal open. errorMessage replaces the whole table.
+    pushToast('Failed to prune container', {
+      description: messageFromError(error, 'Please try again.'),
+    })
   }
   finally {
     if (actionLoading.value[container.name]) {
@@ -505,7 +510,7 @@ async function fetchContainerLogs(tail = 100, since: string | null = null, from:
     containerLogs.value = data.logs || 'No logs available'
   }
   catch (error: unknown) {
-    logsError.value = error instanceof Error ? error.message : 'Could not fetch container logs'
+    logsError.value = messageFromError(error, 'Could not fetch container logs')
     containerLogs.value = 'Failed to load logs'
   }
   finally {

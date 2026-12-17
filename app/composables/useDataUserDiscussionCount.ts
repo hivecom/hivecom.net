@@ -6,6 +6,7 @@ import type { Ref } from 'vue'
 import type { CacheConfig } from './useCache'
 import type { Database } from '@/types/database.types'
 import { computed, readonly, ref, unref, watch } from 'vue'
+import { messageFromError } from '@/lib/utils/common'
 import { useCache } from './useCache'
 
 interface UserDiscussionCountOptions extends Omit<CacheConfig, 'ttl'> {
@@ -78,7 +79,7 @@ export function useDataUserDiscussionCount(
     }
     catch (err) {
       console.error('Failed to fetch total discussion count for user', err)
-      error.value = err instanceof Error ? err.message : 'Failed to fetch discussion count'
+      error.value = messageFromError(err, 'Failed to fetch discussion count')
       count.value = 0
     }
     finally {

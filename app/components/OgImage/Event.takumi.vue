@@ -14,11 +14,8 @@ const { data }: { data: Tables<'events'> | null } = await supabase
   .eq('id', props.eventId)
   .single()
 
-const { count } = await supabase
-  .from('event_rsvps')
-  .select('*', { count: 'exact', head: true })
-  .eq('event_id', props.eventId)
-  .eq('rsvp', 'yes')
+// Rendered without a session, and signed-out callers can't read event_rsvps.
+const { data: rsvpCounts } = await supabase.rpc('get_event_rsvp_counts', { p_event_ids: [props.eventId] })
 
 const { data: games } = await supabase
   .from('games')
@@ -29,7 +26,7 @@ const gamesToDisplay = games?.slice(0, 3).map(({ name }) => name)
 const gamesRemainingCount = games?.slice(3, games.length).length ?? 0
 const gamesLabel = gamesToDisplay?.join(', ') + (gamesRemainingCount > 0 ? ` +${gamesRemainingCount}` : '')
 const hasGames = gamesToDisplay && gamesToDisplay.length > 0
-const attendeeCount = count ?? 0
+const attendeeCount = rsvpCounts?.[0]?.yes ?? 0
 </script>
 
 <template>

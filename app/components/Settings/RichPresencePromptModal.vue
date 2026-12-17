@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Button, Flex, Modal, pushToast } from '@dolanske/vui'
 import SharedErrorToast from '@/components/Shared/ErrorToast.vue'
+import { messageFromError } from '@/lib/utils/common'
 
 const props = defineProps<{
   open: boolean
@@ -38,7 +39,7 @@ async function enableRichPresence() {
     emit('close')
   }
   catch (error) {
-    showErrorToast(error instanceof Error ? error.message : 'Unable to enable rich presence.')
+    showErrorToast(messageFromError(error, 'Unable to enable rich presence.'))
   }
   finally {
     loading.value = false

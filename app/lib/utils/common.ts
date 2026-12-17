@@ -390,3 +390,35 @@ export function unwrapJoin<T>(value: T | T[] | null | undefined): T | null {
 
   return Array.isArray(value) ? (value[0] ?? null) : value
 }
+
+/**
+ * supabase-js returns query errors as plain objects, so an `instanceof Error`
+ * check misses them and the real message never reaches the user.
+ */
+export function messageFromError(error: unknown, fallback: string): string {
+  if (isObject(error) && typeof error.message === 'string' && error.message !== '')
+    return error.message
+
+  return fallback
+}
+
+/**
+ * functions.invoke wraps any non-2xx in an error whose context is the raw
+ * Response, so the function's own { error } body is one json() away. Without
+ * this every failure reads "Edge Function returned a non-2xx status code".
+ */
+export async function messageFromFunctionError(error: unknown, fallback: string): Promise<string> {
+  if (isObject(error) && error.context instanceof Response) {
+    try {
+      const body = await error.context.clone().json() as { error?: string, message?: string }
+      const message = body.error ?? body.message
+      if (message)
+        return message
+    }
+    catch {
+      // Not a json body, fall through to the generic message.
+    }
+  }
+
+  return messageFromError(error, fallback)
+}

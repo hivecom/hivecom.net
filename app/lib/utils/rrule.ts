@@ -252,6 +252,42 @@ export function expandRecurringEvent<T extends ExpandableEvent>(
   return results
 }
 
+// ─── Fork ─────────────────────────────────────────────────────────────────────
+
+const FORK_HORIZON_MS = 5 * 365 * 24 * 60 * 60 * 1000
+
+/**
+ * Where an edit splits a series that has already run. The current series ends
+ * at `until`, its last past occurrence, and the edited one begins at `start`.
+ * Null when the series hasn't had an occurrence yet.
+ */
+export function planSeriesFork(
+  current: ExpandableEvent,
+  edited: ExpandableEvent,
+  now: Date = new Date(),
+): { until: Date, start: Date } | null {
+  if (current.recurrence_rule == null || current.recurrence_rule === '')
+    return null
+
+  const lastPast = expandRecurringEvent(current, current.date, now).at(-1)
+  if (lastPast == null)
+    return null
+
+  const editedStart = new Date(edited.date)
+
+  // A start left in the past would replay every occurrence the old series
+  // already had, so it rolls forward to the edited rule's first one after now.
+  // A start moved into the future is the organizer's own choice and stays.
+  const upcoming = editedStart > now
+    ? null
+    : expandRecurringEvent(edited, now, new Date(now.getTime() + FORK_HORIZON_MS))[0]
+
+  return {
+    until: new Date(lastPast.date),
+    start: upcoming != null ? new Date(upcoming.date) : editedStart,
+  }
+}
+
 // ─── Humanize ─────────────────────────────────────────────────────────────────
 
 /** Null once the series has ended or when it isn't recurring. */

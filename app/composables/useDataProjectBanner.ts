@@ -5,6 +5,7 @@ import { useCache } from '@/composables/useCache'
 import { useProjectBannerBus } from '@/composables/useProjectBannerBus'
 import { CACHE_NAMESPACES } from '@/lib/cache/namespaces'
 import { getProjectBannerUrl } from '@/lib/storage'
+import { messageFromError } from '@/lib/utils/common'
 
 // Wrapped so a cached "no banner" isn't mistaken for a miss. useCache.get returns
 // null for both.
@@ -72,7 +73,7 @@ export function useDataProjectBanner(
       if (currentRequest !== requestToken)
         return
 
-      error.value = err instanceof Error ? err.message : 'Failed to load project banner'
+      error.value = messageFromError(err, 'Failed to load project banner')
       bannerUrl.value = null
     }
     finally {

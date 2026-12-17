@@ -1020,7 +1020,6 @@ function executeRenameChannel() {
       <Input
         v-model="joinInput"
         expand
-        size="s"
         placeholder="Create / Join #channel"
         @keydown.enter="onJoin"
       />

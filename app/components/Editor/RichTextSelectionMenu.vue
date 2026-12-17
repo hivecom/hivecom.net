@@ -506,7 +506,6 @@ useEventListener(document, 'mousedown', (e) => {
             <Input
               ref="linkInputRef"
               v-model="linkUrl"
-              size="s"
               placeholder="https://..."
               @keydown="(e: KeyboardEvent) => {
                 if (e.key === 'Enter') { plainText ? insertLinkMarkdown() : applyLink() }

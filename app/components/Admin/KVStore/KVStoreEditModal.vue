@@ -23,6 +23,8 @@ interface FormState {
 const props = defineProps<{
   entry: KvEntry | null
   isEditMode: boolean
+  // The table runs the save, so it owns the loading state and closes the modal.
+  saveLoading?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -209,7 +211,6 @@ function handleSave() {
   }
 
   emit('save', { key, type: form.value.type, value: parsed.value })
-  isOpen.value = false
 }
 
 const isSaveDisabled = computed(() => {
@@ -317,7 +318,7 @@ function handleClose() {
         <Button variant="gray" :expand="isBelowSmall" @click="handleClose">
           Cancel
         </Button>
-        <Button variant="accent" :expand="isBelowSmall" :disabled="isSaveDisabled" @click="handleSave">
+        <Button variant="accent" :expand="isBelowSmall" :disabled="isSaveDisabled" :loading="props.saveLoading" @click="handleSave">
           Save
         </Button>
       </Flex>

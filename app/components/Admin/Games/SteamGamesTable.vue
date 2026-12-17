@@ -2,7 +2,7 @@
 import type { Ref } from 'vue'
 import type { MetricsHistoryEntry } from '@/composables/useDataMetrics'
 import type { Tables } from '@/types/database.overrides'
-import { Alert, Badge, Button, defineTable, Flex, Input, paginate, Pagination, Select, Table, Tooltip } from '@dolanske/vui'
+import { Alert, Badge, Button, defineTable, Flex, Input, paginate, Pagination, pushToast, Select, Table, Tooltip } from '@dolanske/vui'
 import { computed, defineAsyncComponent, inject, onBeforeMount, ref, watch } from 'vue'
 
 import GameForm from '@/components/Admin/Games/GameForm.vue'
@@ -18,6 +18,7 @@ import { invalidateGamesCache } from '@/composables/useDataGames'
 import { useDataMetrics } from '@/composables/useDataMetrics'
 import { useUserId } from '@/composables/useUserId'
 import { useBreakpoint } from '@/lib/mediaQuery'
+import { messageFromError } from '@/lib/utils/common'
 
 const ChartGameActivity = defineAsyncComponent(() => import('@/components/Shared/Charts/ChartGameActivity.vue'))
 
@@ -166,7 +167,7 @@ async function fetchSteamGames() {
     totalCount.value = rows[0]?.total_count ?? 0
   }
   catch (err) {
-    errorMessage.value = err instanceof Error ? err.message : 'Failed to load Steam games'
+    errorMessage.value = messageFromError(err, 'Failed to load Steam games')
   }
   finally {
     initialLoad.value = false
@@ -231,6 +232,7 @@ function openModal(game: RpcSteamGame) {
 // ─── GameForm ─────────────────────────────────────────────────────────────────
 
 const showGameForm = ref(false)
+const saveLoading = ref(false)
 const prefillSteamGame = ref<{ name: string, steam_id: number } | undefined>(undefined)
 
 function openAddFromSteam(game: RpcSteamGame, event: MouseEvent) {
@@ -240,6 +242,8 @@ function openAddFromSteam(game: RpcSteamGame, event: MouseEvent) {
 }
 
 async function handleGameSave(gameData: Partial<Tables<'games'>>) {
+  saveLoading.value = true
+
   try {
     const normalizedData = { ...gameData }
     if (normalizedData.shorthand !== undefined) {
@@ -266,7 +270,14 @@ async function handleGameSave(gameData: Partial<Tables<'games'>>) {
     invalidateGamesCache()
   }
   catch (err: unknown) {
-    errorMessage.value = err instanceof Error ? err.message : 'Failed to save game'
+    // A toast keeps the form open with the edits in it. errorMessage is for
+    // load failures: it replaces the whole table, form included.
+    pushToast('Failed to save game', {
+      description: messageFromError(err, 'Please try again.'),
+    })
+  }
+  finally {
+    saveLoading.value = false
   }
 }
 </script>
@@ -279,7 +290,7 @@ async function handleGameSave(gameData: Partial<Tables<'games'>>) {
 
     <Flex v-else-if="initialLoad" gap="s" column expand>
       <Flex x-between y-center gap="s" wrap expand>
-        <Input v-model="search" placeholder="Search Steam games..." size="s" :expand="isBelowMedium">
+        <Input v-model="search" placeholder="Search Steam games..." :expand="isBelowMedium">
           <template #start>
             <Icon name="ph:magnifying-glass" />
           </template>
@@ -295,7 +306,7 @@ async function handleGameSave(gameData: Partial<Tables<'games'>>) {
     <Flex v-else gap="s" column expand>
       <Flex x-between y-center gap="s" wrap expand>
         <Flex y-center gap="s" :expand="isBelowMedium">
-          <Input v-model="search" placeholder="Search Steam games..." size="s" :expand="isBelowMedium">
+          <Input v-model="search" placeholder="Search Steam games..." :expand="isBelowMedium">
             <template #start>
               <Icon name="ph:magnifying-glass" />
             </template>
@@ -444,6 +455,7 @@ async function handleGameSave(gameData: Partial<Tables<'games'>>) {
     :game="null"
     :is-edit-mode="false"
     :prefill="prefillSteamGame"
+    :save-loading="saveLoading"
     @save="handleGameSave"
   />
 </template>

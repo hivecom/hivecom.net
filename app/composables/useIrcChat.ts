@@ -22,9 +22,11 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { StoredBufferMeta, StoredMessage } from '@/lib/chat/bufferCache'
+import type { WirePiece } from '@/lib/chat/wireSplit'
 import type { SoundDesign } from '@/types/sound'
 import { rememberIrcChannel } from '@/composables/useIrcChannelNames'
 import { clearChatCache, deleteBufferMessages, deleteBufferMeta, loadAllBufferMeta, loadNewerMessages, loadOlderMessages, loadRecentMessages, makeBufferKey, pruneBuffer, upsertBufferMeta, upsertMessages } from '@/lib/chat/bufferCache'
+import { batchText, planBatches, splitToByteBudget, toWirePieces, utf8Len, wireLine } from '@/lib/chat/wireSplit'
 import { markdownToIrc } from '@/lib/ircFormat'
 import { NONE_SOUND_ID, playNotificationSound } from '@/lib/notificationSound'
 
@@ -136,6 +138,9 @@ const WANTED_CAPS = [
   // draft/multiline: one logical message via BATCH instead of a PRIVMSG per line.
   // The cap value carries max-bytes / max-lines.
   'draft/multiline',
+  // chghost: a vhost change mid-session changes the length of our own mask,
+  // which is part of every outgoing message's byte budget.
+  'chghost',
 ]
 
 export type ConnState = 'disconnected' | 'connecting' | 'connected' | 'error' | 'offline'
@@ -701,6 +706,18 @@ const relaySeparator = ref<string | null>(null)
 // to create the browser push subscription for draft/webpush. Null until 005 lands.
 const vapidKey = ref<string | null>(null)
 let echoMessageActive = false
+
+// The user@host half of the mask the server relays our messages under, read off
+// our own prefix on live lines. Null until the first one comes back.
+let ownUserHost: string | null = null
+
+// The IRC line limit, CRLF included. Ergo only raises it through a config option
+// we don't set, and doesn't advertise it either way.
+const LINE_LIMIT = 512
+
+// Stand-in for user@host before we've seen our own: a 20-byte ident, the @ and
+// a 64-byte vhost, the longest Ergo hands out on our settings.
+const UNKNOWN_USERHOST_BYTES = 85
 
 /**
  * What it takes to resend an outgoing message, kept until the server confirms it.
@@ -2258,6 +2275,9 @@ interface ParsedIrc {
   command: string
   params: string[]
   nickFrom: string
+
+  /** The user@host half of a nick!user@host prefix. Empty for a server prefix. */
+  userHost: string
 }
 
 function parseIrc(raw: string): ParsedIrc {
@@ -2298,7 +2318,8 @@ function parseIrc(raw: string): ParsedIrc {
   const command = parts.shift() ?? ''
   const params = trailing ? [...parts, trailing] : parts
   const nickFrom = prefix.includes('!') ? (prefix.split('!')[0] ?? '') : prefix
-  return { tags, command, params, nickFrom }
+  const userHost = prefix.includes('!') ? prefix.slice(prefix.indexOf('!') + 1) : ''
+  return { tags, command, params, nickFrom, userHost }
 }
 
 function sendSaslPayload() {
@@ -2602,11 +2623,15 @@ function requestHistoryTargets() {
 }
 
 function handleMessage(raw: string) {
-  const { tags, command, params, nickFrom } = parseIrc(raw)
+  const { tags, command, params, nickFrom, userHost } = parseIrc(raw)
   const timeTag = tags.time
   const ts = timeTag != null && timeTag !== '' ? new Date(timeTag) : undefined
   const batchTag = tags.batch
   const backlog = batchTag != null && backlogBatches.has(batchTag)
+
+  // Live lines only. Replayed history carries the mask we had back then.
+  if (userHost && batchTag == null && nickFrom === nick.value)
+    ownUserHost = userHost
 
   // Every handler that stores a backlog line must honour this, or BEFORE-batch
   // lines land at the bottom instead of the top.
@@ -2985,6 +3010,13 @@ function handleMessage(raw: string) {
       }
       break
     }
+
+    case 'CHGHOST':
+      // :nick!olduser@oldhost CHGHOST <newuser> <newhost>. Only our own matters.
+      if (!backlog && nickFrom === nick.value && params[0] && params[1])
+        ownUserHost = `${params[0]}@${params[1]}`
+
+      break
 
     case 'NICK': {
       // Replayed NICK history must not rename currently-present users.
@@ -4105,6 +4137,14 @@ function handleMessage(raw: string) {
       break
     }
 
+    case '417': // ERR_INPUTTOOLONG
+      // The server dropped a line of ours, so no echo is coming for it. It doesn't
+      // say which line, so every send still waiting is flagged. One that did get
+      // through is settled again when its echo lands.
+      failInFlightSends()
+      addToActive({ type: 'error', text: params[params.length - 1] ?? raw }, { ts })
+      break
+
     case '400': // ERR_UNKNOWNERROR
       // Ergo sends this when it can't assemble an outgoing message (e.g. bad
       // stored history). Keep it out of the active channel.
@@ -4266,6 +4306,7 @@ function openSocket() {
   chatHistorySupported.value = false
   vapidKey.value = null
   echoMessageActive = false
+  ownUserHost = null
   messageTagsActive = false
   multilineActive = false
   multilineMaxBytes = 0
@@ -4905,72 +4946,47 @@ function redactMessage(message: ChatMessage, reason?: string) {
   send(`REDACT ${target} ${message.msgid}${trimmed ? ` :${trimmed}` : ''}`)
 }
 
-/** Byte length of a string. The draft/multiline caps are byte budgets. */
-function utf8Len(s: string): number {
-  return new TextEncoder().encode(s).length
+/**
+ * How many bytes of text fit in one PRIVMSG to `target`. Ergo answers 417 and
+ * drops the message when it can't relay it whole, which means
+ * ":nick!user@host PRIVMSG target :text" plus CRLF has to fit the line limit.
+ * The 14 is everything in that line that isn't the mask, the target or the text.
+ */
+function payloadBudget(target: string): number {
+  const maskBytes = utf8Len(nick.value) + 1 + (ownUserHost != null ? utf8Len(ownUserHost) : UNKNOWN_USERHOST_BYTES)
+
+  return LINE_LIMIT - 14 - maskBytes - utf8Len(target)
 }
 
 /**
- * Send a multi-line message as one or more draft/multiline batches within the
- * server's max-lines / max-bytes caps. +reply rides the first line. Empty lines go
- * out as a single space so the server doesn't drop an empty-trailing PRIVMSG.
+ * Send one draft/multiline batch. Tags for the whole message go on the opening
+ * BATCH line: Ergo reads them from there and ignores the ones on the lines inside.
  */
-function sendMultiline(target: string, lines: string[], replyMsgid?: string): boolean {
-  const maxLines = multilineMaxLines > 0 ? multilineMaxLines : Number.POSITIVE_INFINITY
-  const maxBytes = multilineMaxBytes > 0 ? multilineMaxBytes : Number.POSITIVE_INFINITY
-  let pending: string[] = []
-  let pendingBytes = 0
-  let firstBatch = true
-  let sent = true
+function sendMultilineBatch(target: string, batch: WirePiece[], replyMsgid?: string): boolean {
+  const ref = `ml${multilineRef++}`
+  const openTags = replyMsgid != null ? `@+reply=${escapeTagValue(replyMsgid)} ` : ''
+  let sent = send(`${openTags}BATCH +${ref} draft/multiline ${target}`)
 
-  const flush = () => {
-    if (!pending.length)
-      return
+  for (const piece of batch) {
+    const tags = piece.concat ? `batch=${ref};draft/multiline-concat` : `batch=${ref}`
 
-    const ref = `ml${multilineRef++}`
-
-    sent = send(`BATCH +${ref} draft/multiline ${target}`) && sent
-
-    pending.forEach((line, idx) => {
-      const tagParts: string[] = []
-
-      if (firstBatch && idx === 0 && replyMsgid)
-        tagParts.push(`+reply=${escapeTagValue(replyMsgid)}`)
-
-      tagParts.push(`batch=${ref}`)
-      sent = send(`@${tagParts.join(';')} PRIVMSG ${target} :${line === '' ? ' ' : line}`) && sent
-    })
-
-    sent = send(`BATCH -${ref}`) && sent
-    firstBatch = false
-    pending = []
-    pendingBytes = 0
+    sent = send(`@${tags} PRIVMSG ${target} :${wireLine(piece.text)}`) && sent
   }
 
-  for (const line of lines) {
-    const lb = utf8Len(line)
-
-    // Start a new batch when this line would exceed a cap. Never flush an empty
-    // one: a single over-cap line still goes out on its own.
-    if (pending.length && (pending.length >= maxLines || pendingBytes + lb > maxBytes))
-      flush()
-
-    pending.push(line)
-    pendingBytes += lb
-  }
-
-  flush()
-
-  return sent
+  return send(`BATCH -${ref}`) && sent
 }
 
 /**
  * Put an outgoing message on the wire and show it locally. `wire` is already
  * markdown-converted. With echo-message, reconcileOwnEcho folds the server's echo
  * (a reassembled batch for multiline) into the line already on screen.
+ *
+ * Each PRIVMSG or batch that goes out gets its own local line, since that's how
+ * the echoes come back.
  */
 function deliverWire(target: string, kind: BufferKind, wire: string, opts: { replyTo?: string, action?: boolean } = {}) {
   const { replyTo, action = false } = opts
+  const budget = payloadBudget(target)
 
   // escapeTagValue is required: msgid is stored unescaped (via unescapeTag) and
   // must be re-encoded before embedding in the wire tag string.
@@ -4988,29 +5004,39 @@ function deliverWire(target: string, kind: BufferKind, wire: string, opts: { rep
     // CTCP ACTION is one line by definition. A newline would truncate it at the
     // server, so fold it onto one.
     const oneLine = wire.replace(/\n/g, ' ')
-    const sent = send(`${tagPrefix}PRIVMSG ${target} :\x01ACTION ${oneLine}\x01`)
 
-    addOwnMessage(target, kind, own(oneLine, replyTo), sent)
+    // One too long for a single PRIVMSG goes out as consecutive actions. The 9
+    // bytes are the CTCP framing around the text.
+    splitToByteBudget(oneLine, budget - 9).forEach((part, idx) => {
+      const reply = idx === 0 ? replyTo : undefined
+      const sent = send(`${reply != null ? tagPrefix : ''}PRIVMSG ${target} :\x01ACTION ${part}\x01`)
+
+      addOwnMessage(target, kind, own(part, reply), sent)
+    })
   }
   else {
-    const lines = wire.split('\n')
+    // A line too long for one PRIVMSG is cut into pieces that each fit.
+    const pieces = toWirePieces(wire.split('\n'), budget)
 
-    if (lines.length > 1 && multilineActive) {
-      const sent = sendMultiline(target, lines, replyTo)
-      addOwnMessage(target, kind, own(wire, replyTo), sent)
-    }
-    else if (lines.length > 1) {
-      // No draft/multiline: one PRIVMSG per line, +reply on the first, empty lines
-      // as a space. One visible line per PRIVMSG, since that's how echoes return.
-      lines.forEach((line, idx) => {
-        const pfx = idx === 0 ? tagPrefix : ''
-        const sent = send(`${pfx}PRIVMSG ${target} :${line === '' ? ' ' : line}`)
-        addOwnMessage(target, kind, own(line, idx === 0 ? replyTo : undefined), sent)
+    if (pieces.length > 1 && multilineActive) {
+      // One batch is one message. The cut pieces of a line carry the concat tag,
+      // so the server and other multiline clients put the line back together.
+      planBatches(pieces, multilineMaxLines, multilineMaxBytes).forEach((batch, idx) => {
+        const reply = idx === 0 ? replyTo : undefined
+        const sent = sendMultilineBatch(target, batch, reply)
+
+        addOwnMessage(target, kind, own(batchText(batch), reply), sent)
       })
     }
     else {
-      const sent = send(`${tagPrefix}PRIVMSG ${target} :${wire}`)
-      addOwnMessage(target, kind, own(wire, replyTo), sent)
+      // No draft/multiline, or nothing to batch: one PRIVMSG per piece, with
+      // +reply on the first.
+      pieces.forEach((piece, idx) => {
+        const reply = idx === 0 ? replyTo : undefined
+        const sent = send(`${reply != null ? tagPrefix : ''}PRIVMSG ${target} :${wireLine(piece.text)}`)
+
+        addOwnMessage(target, kind, own(piece.text, reply), sent)
+      })
     }
   }
 

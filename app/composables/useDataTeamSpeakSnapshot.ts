@@ -1,6 +1,7 @@
 import type { Database } from '@/types/database.types'
 import type { TeamSpeakSnapshot } from '@/types/teamspeak'
 import { computed, onMounted, onScopeDispose, readonly, ref, watch } from 'vue'
+import { messageFromError } from '@/lib/utils/common'
 
 export const SNAPSHOT_BUCKET = 'hivecom-content-static'
 const SNAPSHOT_PATH = 'teamspeak/state.json'
@@ -60,9 +61,7 @@ export function useDataTeamSpeakSnapshot(options: UseTeamSpeakSnapshotOptions = 
     const invokeResult = await supabase.functions.invoke<TeamSpeakSnapshot>('teamspeak-viewer-refresh')
 
     if (invokeResult.error !== null && invokeResult.error !== undefined) {
-      const message = invokeResult.error instanceof Error
-        ? invokeResult.error.message
-        : String(invokeResult.error)
+      const message = messageFromError(invokeResult.error, String(invokeResult.error))
       throw new Error(message)
     }
 

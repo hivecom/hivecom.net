@@ -5,7 +5,7 @@ import ExpandableSelect from '@/components/Shared/ExpandableSelect.vue'
 import SupportModal from '@/components/Shared/SupportModal.vue'
 import { useMfaStatus } from '@/composables/useMfaStatus'
 import { isPasskeySupported, signInWithPasskey as runPasskeySignIn } from '@/lib/passkey'
-import { normalizeInternalRedirect } from '@/lib/utils/common'
+import { messageFromError, normalizeInternalRedirect } from '@/lib/utils/common'
 
 import '@/assets/elements/auth.scss'
 
@@ -231,7 +231,7 @@ async function signInWithDiscord() {
   }
   catch (error) {
     console.error('Discord sign-in error:', error)
-    errorMessage.value = error instanceof Error ? error.message : 'Unable to sign in with Discord.'
+    errorMessage.value = messageFromError(error, 'Unable to sign in with Discord.')
   }
   finally {
     discordLoading.value = false
@@ -256,7 +256,7 @@ async function signInWithGoogle() {
   }
   catch (error) {
     console.error('Google sign-in error:', error)
-    errorMessage.value = error instanceof Error ? error.message : 'Unable to sign in with Google.'
+    errorMessage.value = messageFromError(error, 'Unable to sign in with Google.')
   }
   finally {
     googleLoading.value = false
@@ -277,7 +277,7 @@ async function signInWithPasskey() {
     if (err instanceof DOMException && (err.name === 'NotAllowedError' || err.name === 'AbortError'))
       return
 
-    errorMessage.value = err instanceof Error ? err.message : 'Passkey sign-in failed.'
+    errorMessage.value = messageFromError(err, 'Passkey sign-in failed.')
   }
   finally {
     passkeyLoading.value = false
@@ -413,7 +413,7 @@ async function prepareMfaRequirement(options: PrepareMfaOptions = {}) {
   }
   catch (error) {
     console.error('Unable to determine MFA status:', error)
-    errorMessage.value = error instanceof Error ? error.message : 'Unable to complete multi-factor verification. Please try again.'
+    errorMessage.value = messageFromError(error, 'Unable to complete multi-factor verification. Please try again.')
     await supabase.auth.signOut({ scope: 'local' })
     resetMfaState()
     return false
@@ -468,7 +468,7 @@ async function verifyMfaCode() {
     finishSignIn()
   }
   catch (error) {
-    mfaError.value = error instanceof Error ? error.message : 'The provided code was invalid or expired.'
+    mfaError.value = messageFromError(error, 'The provided code was invalid or expired.')
   }
   finally {
     mfaVerifying.value = false

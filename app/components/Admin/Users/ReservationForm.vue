@@ -19,6 +19,9 @@ interface ReservationRow extends Reservation {
 const props = defineProps<{
   reservation: ReservationRow | null
   isEditMode: boolean
+  // The table runs the save and delete, so it owns their loading state.
+  saveLoading?: boolean
+  deleteLoading?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -35,7 +38,6 @@ const note = ref('')
 const assignedTo = ref<string | null>(null)
 
 const showDeleteConfirm = ref(false)
-const saveLoading = ref(false)
 
 const usernameError = computed(() => {
   const value = username.value.trim()
@@ -79,18 +81,12 @@ function handleSubmit() {
   if (!isValid.value)
     return
 
-  saveLoading.value = true
   emit('save', {
     username: username.value.trim(),
     note: note.value.trim() || null,
     assigned_to: assignedTo.value,
   })
 }
-
-watch(isOpen, (open) => {
-  if (!open)
-    saveLoading.value = false
-})
 
 function handleDelete() {
   if (!props.reservation)
@@ -169,8 +165,8 @@ function confirmDelete() {
         <Button
           type="submit"
           variant="accent"
-          :disabled="!isValid || saveLoading"
-          :loading="saveLoading"
+          :disabled="!isValid || props.saveLoading"
+          :loading="props.saveLoading"
           @click.prevent="handleSubmit"
         >
           <template #start>
@@ -189,6 +185,7 @@ function confirmDelete() {
           <Button
             variant="danger"
             square
+            :loading="props.deleteLoading"
             @click.prevent="handleDelete"
           >
             <Icon name="ph:trash" />

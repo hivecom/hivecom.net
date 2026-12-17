@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database.types'
 import { dispatchAvatarUpdated } from '@/composables/useAvatarBus'
 import { buildProjectBannerPath, dispatchProjectBannerUpdated, normalizeProjectId, PROJECT_BANNER_BUCKET, PROJECT_BANNER_EXTENSIONS, PROJECT_BANNER_PREFIX } from '@/lib/projectBanner'
+import { messageFromError } from '@/lib/utils/common'
 
 const FILE_EXTENSION_RE = /\.[^/.]+$/
 
@@ -372,7 +373,7 @@ export async function uploadUserAvatar(
     console.error('Error uploading avatar:', error)
     return {
       success: false,
-      error: error instanceof Error ? error.message : 'Unknown error occurred',
+      error: messageFromError(error, 'Unknown error occurred'),
     }
   }
 }
@@ -561,7 +562,7 @@ export async function uploadTopicIcon(
     console.error('Error uploading topic icon:', error)
     return {
       success: false,
-      error: error instanceof Error ? error.message : 'Unknown error occurred',
+      error: messageFromError(error, 'Unknown error occurred'),
     }
   }
 }
@@ -644,7 +645,7 @@ export async function deleteTopicIcon(
     console.error('Error deleting topic icon:', error)
     return {
       success: false,
-      error: error instanceof Error ? error.message : 'Unknown error occurred',
+      error: messageFromError(error, 'Unknown error occurred'),
     }
   }
 }
@@ -702,7 +703,7 @@ export async function uploadGameAsset(
     console.error('Error uploading game asset:', error)
     return {
       success: false,
-      error: error instanceof Error ? error.message : 'Unknown error occurred',
+      error: messageFromError(error, 'Unknown error occurred'),
     }
   }
 }
@@ -802,7 +803,7 @@ export async function moveGameAssets(
     console.error('Error moving game assets:', error)
     return {
       success: false,
-      error: error instanceof Error ? error.message : 'Unknown error occurred',
+      error: messageFromError(error, 'Unknown error occurred'),
     }
   }
 }
@@ -844,7 +845,7 @@ export async function deleteGameAsset(
     console.error('Error deleting game asset:', error)
     return {
       success: false,
-      error: error instanceof Error ? error.message : 'Unknown error occurred',
+      error: messageFromError(error, 'Unknown error occurred'),
     }
   }
 }
@@ -913,7 +914,7 @@ export async function uploadProjectBanner(
     console.error('Error uploading project banner:', error)
     return {
       success: false,
-      error: error instanceof Error ? error.message : 'Unknown error occurred',
+      error: messageFromError(error, 'Unknown error occurred'),
     }
   }
 }
@@ -1004,7 +1005,7 @@ export async function deleteProjectBanner(
     console.error('Error deleting project banner:', error)
     return {
       success: false,
-      error: error instanceof Error ? error.message : 'Unknown error occurred',
+      error: messageFromError(error, 'Unknown error occurred'),
     }
   }
 }
@@ -1058,7 +1059,7 @@ export async function deleteUserAvatar(
     console.error('Error deleting avatar:', error)
     return {
       success: false,
-      error: error instanceof Error ? error.message : 'Unknown error occurred',
+      error: messageFromError(error, 'Unknown error occurred'),
     }
   }
 }

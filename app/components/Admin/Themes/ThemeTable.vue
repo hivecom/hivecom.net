@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { Ref } from 'vue'
-import type { Tables, TablesUpdate } from '@/types/database.overrides'
+import type { Tables } from '@/types/database.overrides'
 import type { Theme } from '@/types/theme'
-import { Alert, Badge, defineTable, Flex, paginate, Pagination, Table } from '@dolanske/vui'
+import { Alert, Badge, defineTable, Flex, paginate, Pagination, pushToast, Table } from '@dolanske/vui'
 import { computed, inject, onBeforeMount, ref, watch } from 'vue'
 import AdminActions from '@/components/Admin/Shared/AdminActions.vue'
 import TableSkeleton from '@/components/Admin/Shared/TableSkeleton.vue'
@@ -13,7 +13,7 @@ import ThemeIcon from '@/components/Themes/ThemeIcon.vue'
 import { useAdminPermissions } from '@/composables/useAdminPermissions'
 import { invalidateThemesCache } from '@/composables/useDataThemes'
 import { useBreakpoint } from '@/lib/mediaQuery'
-import { getRouteQueryString } from '@/lib/utils/common'
+import { getRouteQueryString, messageFromError } from '@/lib/utils/common'
 import ThemeDetails from './ThemeDetails.vue'
 import ThemeFilters from './ThemeFilters.vue'
 
@@ -142,7 +142,7 @@ async function fetchThemes() {
     totalCount.value = rows[0]?.total_count ?? 0
   }
   catch (err) {
-    errorMessage.value = err instanceof Error ? err.message : 'Failed to load themes'
+    errorMessage.value = messageFromError(err, 'Failed to load themes')
   }
   finally {
     initialLoad.value = false
@@ -196,24 +196,11 @@ async function handleThemeDelete(themeId: string) {
     await fetchThemes()
   }
   catch (err: unknown) {
-    errorMessage.value = err instanceof Error ? err.message : 'An error occurred while deleting the theme'
-  }
-}
-
-async function handleThemeUpdate(themeId: string, data: TablesUpdate<'themes'>) {
-  try {
-    const { error } = await supabase
-      .from('themes')
-      .update(data)
-      .eq('id', themeId)
-    if (error)
-      throw error
-
-    invalidateThemesCache()
-    await fetchThemes()
-  }
-  catch (err: unknown) {
-    errorMessage.value = err instanceof Error ? err.message : 'An error occurred while updating the theme'
+    // A toast keeps the table on screen. errorMessage is for load failures:
+    // it replaces the whole table.
+    pushToast('Failed to delete theme', {
+      description: messageFromError(err, 'Please try again.'),
+    })
   }
 }
 
@@ -372,7 +359,6 @@ onBeforeMount(async () => {
     v-model:is-open="showThemeDetails"
     :theme="selectedTheme"
     @delete="(item) => handleThemeDelete(item.id)"
-    @update="(id: string, data: TablesUpdate<'themes'>) => handleThemeUpdate(id, data)"
   />
 </template>
 

@@ -7,6 +7,7 @@ import DepotFileTableBase from '@/components/Shared/DepotFileTableBase.vue'
 import SharingRulesModal from '@/components/Shared/SharingRulesModal.vue'
 import { useDepot } from '@/composables/useDepot'
 import { useSharingRulesGate } from '@/composables/useSharingRulesGate'
+import { messageFromError } from '@/lib/utils/common'
 
 // Bumped on upload/delete so the page's quota cards refetch.
 const refreshSignal = defineModel<number>('refreshSignal', { default: 0 })
@@ -68,7 +69,7 @@ async function performUpload(picked: File[]) {
       }
       catch (err) {
         pushToast(`Failed to upload ${file.name}`, {
-          description: err instanceof Error ? err.message : 'Unknown error',
+          description: messageFromError(err, 'Unknown error'),
         })
       }
     }
@@ -111,7 +112,7 @@ async function handleWipeAll() {
     await table.value?.handleExternalWipe()
   }
   catch (err) {
-    pushToast(err instanceof Error ? err.message : 'Could not wipe uploads')
+    pushToast(messageFromError(err, 'Could not wipe uploads'))
   }
   finally {
     wiping.value = false

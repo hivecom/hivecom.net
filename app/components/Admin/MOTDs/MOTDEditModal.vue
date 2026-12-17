@@ -8,6 +8,8 @@ const props = defineProps<{
   open: boolean
   entry: Tables<'motds'> | null
   isEditMode: boolean
+  // The table runs the save, so it owns the loading state.
+  saveLoading?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -92,7 +94,7 @@ function handleSubmit() {
         <Button variant="gray" :expand="isBelowSmall" @click="close">
           Cancel
         </Button>
-        <Button variant="accent" :expand="isBelowSmall" @click="handleSubmit">
+        <Button variant="accent" :expand="isBelowSmall" :loading="props.saveLoading" @click="handleSubmit">
           {{ isEditMode ? 'Save Changes' : 'Add MOTD' }}
         </Button>
       </Flex>

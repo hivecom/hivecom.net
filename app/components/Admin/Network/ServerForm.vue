@@ -7,6 +7,9 @@ import ConfirmModal from '@/components/Shared/ConfirmModal.vue'
 const props = defineProps<{
   server: Tables<'network_servers'> | null
   isEditMode: boolean
+  // The table runs the save and delete, so it owns their loading state.
+  saveLoading?: boolean
+  deleteLoading?: boolean
 }>()
 
 const emit = defineEmits(['save', 'delete'])
@@ -42,7 +45,6 @@ const dockerControlSubdomainModel = computed({
 
 const showDeleteConfirm = ref(false)
 const showEditConfirm = ref(false)
-const saveLoading = ref(false)
 
 const validation = computed(() => ({
   address: !!serverForm.value.address.trim(),
@@ -51,7 +53,6 @@ const isValid = computed(() => Object.values(validation.value).every(Boolean))
 
 function handleEditConfirm() {
   showEditConfirm.value = false
-  saveLoading.value = true
   emit('save', { ...serverForm.value })
 }
 
@@ -95,7 +96,6 @@ function handleSave() {
     showEditConfirm.value = true
   }
   else {
-    saveLoading.value = true
     emit('save', { ...serverForm.value })
   }
 }
@@ -104,11 +104,6 @@ function handleDelete() {
   showDeleteConfirm.value = false
   emit('delete', props.server?.id)
 }
-
-watch(isOpen, (open) => {
-  if (!open)
-    saveLoading.value = false
-})
 </script>
 
 <template>
@@ -174,8 +169,8 @@ watch(isOpen, (open) => {
         <Button
           type="submit"
           :variant="props.isEditMode ? 'danger' : 'accent'"
-          :loading="saveLoading"
-          :disabled="!isValid || saveLoading"
+          :loading="props.saveLoading"
+          :disabled="!isValid || props.saveLoading"
           @click.prevent="props.isEditMode ? showEditConfirm = true : handleSave()"
         >
           <template #start>
@@ -191,6 +186,7 @@ watch(isOpen, (open) => {
           <Button
             variant="danger"
             square
+            :loading="props.deleteLoading"
             @click.prevent="showDeleteConfirm = true"
           >
             <Icon name="ph:trash" />

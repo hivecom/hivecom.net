@@ -5,6 +5,7 @@ import type { MetricsSnapshot } from '@/types/metrics'
 import { ref } from 'vue'
 import { useCache } from '@/composables/useCache'
 import { CACHE_NAMESPACES } from '@/lib/cache/namespaces'
+import { messageFromError } from '@/lib/utils/common'
 
 export type MetricsPeriod = '6h' | '24h' | '7d' | '14d' | '30d' | '90d' | '1y' | '3y' | 'all'
 
@@ -621,7 +622,7 @@ export function useDataMetrics() {
       return snapshot
     }
     catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to fetch metrics'
+      const message = messageFromError(err, 'Failed to fetch metrics')
       error.value = message
       throw new Error(message)
     }
@@ -669,7 +670,7 @@ export function useDataMetrics() {
       return result
     }
     catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to fetch metrics window'
+      const message = messageFromError(err, 'Failed to fetch metrics window')
       error.value = message
       throw new Error(message)
     }
@@ -725,7 +726,7 @@ export function useDataMetrics() {
       return entries
     }
     catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to fetch metrics history'
+      const message = messageFromError(err, 'Failed to fetch metrics history')
       error.value = message
       throw new Error(message)
     }

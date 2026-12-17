@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Tables } from '@/types/database.overrides'
-import { Alert, Button, defineTable, Flex, Input, Pagination, Table, Tooltip } from '@dolanske/vui'
+import { Alert, Button, defineTable, Flex, Input, Pagination, pushToast, Table, Tooltip } from '@dolanske/vui'
 import { watch } from 'vue'
 import TableSkeleton from '@/components/Admin/Shared/TableSkeleton.vue'
 import ConfirmModal from '@/components/Shared/ConfirmModal.vue'
@@ -8,6 +8,7 @@ import TableContainer from '@/components/Shared/TableContainer.vue'
 import UserLink from '@/components/Shared/UserLink.vue'
 import { useAdminCrudTable } from '@/composables/useAdminCrudTable'
 import { useBreakpoint } from '@/lib/mediaQuery'
+import { messageFromError } from '@/lib/utils/common'
 import { fullDate } from '@/lib/utils/date'
 import ReservationForm from './ReservationForm.vue'
 
@@ -33,6 +34,8 @@ const isBelowMedium = useBreakpoint('<m')
 
 const showDeleteConfirm = ref(false)
 const reservationToDelete = ref<ReservationRow | null>(null)
+const saveLoading = ref(false)
+const deleteLoading = ref(false)
 
 const {
   loading,
@@ -89,6 +92,8 @@ watch(adminTablePerPage, (perPage) => {
 setSort('Created', 'desc')
 
 async function handleReservationSave(data: { username: string, note: string | null, assigned_to: string | null }) {
+  saveLoading.value = true
+
   try {
     if (isEditMode.value && selectedItem.value) {
       const { error } = await supabase
@@ -119,15 +124,27 @@ async function handleReservationSave(data: { username: string, note: string | nu
     await refresh()
   }
   catch (err: unknown) {
+    // A toast keeps the form open with the edits in it. errorMessage is for
+    // load failures: it replaces the whole table, form included.
     if (err && typeof err === 'object' && 'code' in err && (err as { code: string }).code === '23505') {
-      errorMessage.value = 'This username is already reserved.'
+      pushToast('Failed to save reservation', {
+        description: 'This username is already reserved.',
+      })
       return
     }
-    errorMessage.value = err instanceof Error ? err.message : 'An error occurred while saving the reservation'
+
+    pushToast('Failed to save reservation', {
+      description: messageFromError(err, 'Please try again.'),
+    })
+  }
+  finally {
+    saveLoading.value = false
   }
 }
 
 async function handleReservationDelete(id: number) {
+  deleteLoading.value = true
+
   try {
     const { error } = await supabase
       .from('profile_reservations')
@@ -140,7 +157,12 @@ async function handleReservationDelete(id: number) {
     await refresh()
   }
   catch (err: unknown) {
-    errorMessage.value = err instanceof Error ? err.message : 'An error occurred while deleting the reservation'
+    pushToast('Failed to delete reservation', {
+      description: messageFromError(err, 'Please try again.'),
+    })
+  }
+  finally {
+    deleteLoading.value = false
   }
 }
 
@@ -299,6 +321,8 @@ async function confirmDelete() {
       v-model:is-open="showForm"
       :reservation="selectedItem"
       :is-edit-mode="isEditMode"
+      :save-loading="saveLoading"
+      :delete-loading="deleteLoading"
       @save="handleReservationSave"
       @delete="handleReservationDelete"
     />

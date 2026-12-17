@@ -104,7 +104,6 @@ function preview() {
       v-if="choice === CUSTOM_SOUND_ID"
       v-model="url"
       expand
-      size="s"
       placeholder="Custom sound URL"
     />
     <SoundDesigner v-model:open="designerOpen" v-model:design="design" :volume="volume" />

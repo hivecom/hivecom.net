@@ -2,6 +2,7 @@
 import { Alert, Button, Card, Divider, Flex, Input } from '@dolanske/vui'
 import MetaballContainer from '@/components/Shared/MetaballContainer.vue'
 import { useBreakpoint } from '@/lib/mediaQuery'
+import { messageFromError } from '@/lib/utils/common'
 import '@/assets/elements/auth.scss'
 
 const supabase = useSupabaseClient()
@@ -73,7 +74,7 @@ async function signUpWithDiscord() {
   }
   catch (error) {
     console.error('Discord sign-up error:', error)
-    err.value = error instanceof Error ? error.message : 'Unable to continue with Discord.'
+    err.value = messageFromError(error, 'Unable to continue with Discord.')
   }
   finally {
     discordLoading.value = false
@@ -99,7 +100,7 @@ async function signUpWithGoogle() {
   }
   catch (error) {
     console.error('Google sign-up error:', error)
-    err.value = error instanceof Error ? error.message : 'Unable to continue with Google.'
+    err.value = messageFromError(error, 'Unable to continue with Google.')
   }
   finally {
     googleLoading.value = false

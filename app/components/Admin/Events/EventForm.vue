@@ -11,12 +11,15 @@ import { expandRecurringEvent } from '@/lib/utils/rrule'
 const props = defineProps<{
   event: Tables<'events'> | null
   isEditMode: boolean
+  // The table runs the save and delete, so it owns their loading state.
+  saveLoading?: boolean
+  deleteLoading?: boolean
 }>()
 
 const emit = defineEmits<{
   save: [eventData: object]
   delete: [id: number]
-  fork: [payload: { oldId: number, cappedRule: string, newEventData: object }]
+  fork: [eventData: object]
 }>()
 
 const isOpen = defineModel<boolean>('isOpen')
@@ -81,8 +84,7 @@ const isValid = computed(() => Object.values(validation.value).every(Boolean))
 // ── Delete state ──────────────────────────────────────────────────────────────
 
 const showDeleteConfirm = ref(false)
-const saveLoading = ref(false)
-const deleteLoading = ref(false)
+const flushingUploads = ref(false)
 
 // ── Fork state ────────────────────────────────────────────────────────────────
 
@@ -183,15 +185,20 @@ async function handleSubmit() {
   if (!isValid.value)
     return
 
-  saveLoading.value = true
-
   // Flush pending blob-placeholder media first, or blob: URLs get persisted and
   // render as missing media. The editor shows its own error toast, so just abort.
-  const uploaded = await formFieldsRef.value?.flushPendingUploads()
-  if (uploaded === false) {
-    saveLoading.value = false
-    return
+  flushingUploads.value = true
+  let uploaded: boolean | undefined
+
+  try {
+    uploaded = await formFieldsRef.value?.flushPendingUploads()
   }
+  finally {
+    flushingUploads.value = false
+  }
+
+  if (uploaded === false)
+    return
 
   // Fork detection: editing a recurring parent that has already started
   const onlyExclusionsChanged = scheduleSnapshot() === loadedSnapshot
@@ -200,7 +207,6 @@ async function handleSubmit() {
     if (pastOccurrences.length > 0) {
       pendingEventData = buildEventData()
       showForkConfirm.value = true
-      saveLoading.value = false
       return
     }
   }
@@ -212,28 +218,7 @@ function doFork() {
   if (!props.event || !pendingEventData)
     return
 
-  // Find the last past occurrence to determine where to cap the old series
-  const pastOccurrences = expandRecurringEvent(props.event, props.event.date, new Date())
-  const lastOccurrence = pastOccurrences.at(-1)
-
-  if (!lastOccurrence) {
-    // No past occurrences, so just save normally.
-    emit('save', pendingEventData)
-    pendingEventData = null
-    return
-  }
-
-  // Format UNTIL as YYYYMMDDTHHmmssZ
-  const untilDate = new Date(lastOccurrence.date)
-  const pad = (n: number) => String(n).padStart(2, '0')
-  const cappedRule = `${props.event.recurrence_rule};UNTIL=${untilDate.getUTCFullYear()}${pad(untilDate.getUTCMonth() + 1)}${pad(untilDate.getUTCDate())}T${pad(untilDate.getUTCHours())}${pad(untilDate.getUTCMinutes())}${pad(untilDate.getUTCSeconds())}Z`
-
-  emit('fork', {
-    oldId: props.event.id as number,
-    cappedRule,
-    newEventData: pendingEventData,
-  })
-
+  emit('fork', pendingEventData)
   pendingEventData = null
 }
 
@@ -250,7 +235,6 @@ function confirmDelete() {
   if (!props.event)
     return
 
-  deleteLoading.value = true
   emit('delete', props.event.id)
 }
 
@@ -302,7 +286,7 @@ const submitButtonText = computed(() => props.isEditMode ? 'Update Event' : 'Cre
           type="submit"
           variant="accent"
           :disabled="!isValid"
-          :loading="saveLoading"
+          :loading="flushingUploads || props.saveLoading"
           @click.prevent="handleSubmit"
         >
           <template #start>
@@ -321,7 +305,7 @@ const submitButtonText = computed(() => props.isEditMode ? 'Update Event' : 'Cre
           <Button
             variant="danger"
             square
-            :loading="deleteLoading"
+            :loading="props.deleteLoading"
             @click.prevent="handleDelete"
           >
             <Icon name="ph:trash" />

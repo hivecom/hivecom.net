@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Ref } from 'vue'
 import type { Tables, TablesInsert, TablesUpdate } from '@/types/database.overrides'
-import { Alert, Badge, Button, defineTable, DropdownItem, Flex, paginate, Pagination, Table } from '@dolanske/vui'
+import { Alert, Badge, Button, defineTable, DropdownItem, Flex, paginate, Pagination, pushToast, Table } from '@dolanske/vui'
 import { watchDebounced } from '@vueuse/core'
 import { computed, inject, onBeforeMount, ref, watch } from 'vue'
 import AdminActions from '@/components/Admin/Shared/AdminActions.vue'
@@ -16,8 +16,9 @@ import { invalidateEventsCache } from '@/composables/useDataEvents'
 import { useDataGames } from '@/composables/useDataGames'
 import { useDiscussionSubscriptionsCache } from '@/composables/useDiscussionSubscriptionsCache'
 import { useTableActions } from '@/composables/useTableActions'
-import { rsvpEventOrganizer } from '@/lib/events'
+import { forkEventSeries, rsvpEventOrganizer } from '@/lib/events'
 import { useBreakpoint } from '@/lib/mediaQuery'
+import { messageFromError } from '@/lib/utils/common'
 import { nextOccurrenceDate } from '@/lib/utils/rrule'
 import EventDetails from './EventDetails.vue'
 import EventFilters from './EventFilters.vue'
@@ -104,6 +105,7 @@ const selectedEvent = ref<Event | null>(null)
 const showEventDetails = ref(false)
 const showEventForm = ref(false)
 const isEditMode = ref(false)
+const saveLoading = ref(false)
 const showBulkDeleteConfirm = ref(false)
 
 // ─── Per-row action loading ───────────────────────────────────────────────────
@@ -196,7 +198,7 @@ async function fetchEvents() {
     totalCount.value = fetched[0]?.total_count ?? 0
   }
   catch (err) {
-    errorMessage.value = err instanceof Error ? err.message : 'Failed to load events'
+    errorMessage.value = messageFromError(err, 'Failed to load events')
   }
   finally {
     initialLoad.value = false
@@ -271,6 +273,8 @@ function handleEditFromDetails(event: Event) {
 // ─── Save / delete ────────────────────────────────────────────────────────────
 
 async function handleEventSave(eventData: Partial<Event>) {
+  saveLoading.value = true
+
   try {
     if (isEditMode.value && selectedEvent.value) {
       const updateData: TablesUpdate<'events'> = {
@@ -294,33 +298,41 @@ async function handleEventSave(eventData: Partial<Event>) {
     await fetchEvents()
   }
   catch (err: unknown) {
-    errorMessage.value = err instanceof Error ? err.message : 'An error occurred while saving the event'
+    // A toast keeps the form open with the edits in it. errorMessage is for
+    // load failures: it replaces the whole table, form included.
+    pushToast('Failed to save event', {
+      description: messageFromError(err, 'Please try again.'),
+    })
+  }
+  finally {
+    saveLoading.value = false
   }
 }
 
-async function handleEventFork({ oldId, cappedRule, newEventData }: { oldId: number, cappedRule: string, newEventData: Partial<Event> }) {
-  try {
-    // Cap the old series before inserting, so a failed insert leaves one
-    // ended series behind instead of two overlapping ones.
-    const { error } = await supabase
-      .from('events')
-      .update({
-        recurrence_rule: cappedRule,
-        modified_at: new Date().toISOString(),
-        modified_by: userId.value ?? null,
-      })
-      .eq('id', oldId)
-    if (error)
-      throw error
+async function handleEventFork(eventData: Partial<Event>) {
+  const { date } = eventData
+  if (!selectedEvent.value || !date)
+    return
 
-    await insertEvent(newEventData)
+  saveLoading.value = true
+
+  try {
+    await forkEventSeries(selectedEvent.value, { ...eventData, date }, userId.value ?? null)
+
+    if (userId.value)
+      subscriptionsCache.invalidateList(userId.value)
 
     showEventForm.value = false
     invalidateEventsCache()
     await fetchEvents()
   }
   catch (err: unknown) {
-    errorMessage.value = err instanceof Error ? err.message : 'An error occurred while creating the new series'
+    pushToast('Failed to create the new series', {
+      description: messageFromError(err, 'Please try again.'),
+    })
+  }
+  finally {
+    saveLoading.value = false
   }
 }
 
@@ -373,7 +385,9 @@ async function handleEventsDelete(eventIds: number[]) {
     await fetchEvents()
   }
   catch (err: unknown) {
-    errorMessage.value = err instanceof Error ? err.message : 'An error occurred while deleting events'
+    pushToast(eventIds.length === 1 ? 'Failed to delete event' : 'Failed to delete events', {
+      description: messageFromError(err, 'Please try again.'),
+    })
   }
   finally {
     eventIds.forEach((eventId) => {
@@ -652,6 +666,8 @@ onBeforeMount(async () => {
         v-model:is-open="showEventForm"
         :event="selectedEvent"
         :is-edit-mode="isEditMode"
+        :save-loading="saveLoading"
+        :delete-loading="selectedEvent != null && isActionLoading(selectedEvent.id, 'delete')"
         @save="handleEventSave"
         @fork="handleEventFork"
         @delete="(id: number) => handleEventsDelete([id])"

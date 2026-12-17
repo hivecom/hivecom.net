@@ -7,6 +7,7 @@ import type { Ref } from 'vue'
 import type { Database } from '@/types/database.types'
 import { ref, unref, watch } from 'vue'
 import { CACHE_NAMESPACES } from '@/lib/cache/namespaces'
+import { messageFromError } from '@/lib/utils/common'
 import { useCache } from './useCache'
 
 const DEFAULT_CACHE_TTL = CACHE_NAMESPACES.badges.ttl
@@ -62,7 +63,7 @@ export function useDataUserReplyCount(
       count.value = finalCount
     }
     catch (err) {
-      error.value = err instanceof Error ? err.message : 'Failed to fetch reply count'
+      error.value = messageFromError(err, 'Failed to fetch reply count')
       count.value = 0
     }
     finally {

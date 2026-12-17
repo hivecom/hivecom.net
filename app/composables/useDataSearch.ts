@@ -1,6 +1,7 @@
 import type { Ref } from 'vue'
 import type { Database } from '@/types/database.types'
 import { refDebounced } from '@vueuse/core'
+import { messageFromError } from '@/lib/utils/common'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Types
@@ -71,7 +72,7 @@ export function useDataSearch(query: Ref<string>, scope: Ref<SearchType[] | null
       }
     }
     catch (err) {
-      const message = err instanceof Error ? err.message : 'Unknown error'
+      const message = messageFromError(err, 'Unknown error')
       console.error('[useDataSearch] Unexpected error:', message)
       error.value = message
       results.value = []

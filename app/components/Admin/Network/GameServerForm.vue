@@ -14,6 +14,9 @@ import { gameServerDetailsPayload } from '@/lib/gameservers'
 const props = defineProps<{
   gameserver: QueryGameserver | null
   isEditMode: boolean
+  // The table runs the save and delete, so it owns their loading state.
+  saveLoading?: boolean
+  deleteLoading?: boolean
 }>()
 
 const emit = defineEmits(['save', 'delete'])
@@ -92,7 +95,7 @@ const usesQuerySecret = computed(() => secretProtocols.includes(gameserverForm.v
 
 const showDeleteConfirm = ref(false)
 
-const saveLoading = ref(false)
+const flushingUploads = ref(false)
 
 const loadingContainers = ref(true)
 
@@ -320,10 +323,8 @@ function handleClose() {
 }
 
 watch(isOpen, (open) => {
-  if (!open) {
-    saveLoading.value = false
+  if (!open)
     return
-  }
 
   // The sheet stays mounted, so a second "Add" hands us the same null prop and
   // the prop watcher never fires. Re-seed on every open instead, and pull
@@ -341,7 +342,16 @@ async function handleSubmit() {
 
   // Flush pending blob-placeholder media first, or blob: URLs get persisted and
   // render as missing media. The editor shows its own error toast, so just abort.
-  const uploaded = await formFieldsRef.value?.flushPendingUploads()
+  flushingUploads.value = true
+  let uploaded: boolean | undefined
+
+  try {
+    uploaded = await formFieldsRef.value?.flushPendingUploads()
+  }
+  finally {
+    flushingUploads.value = false
+  }
+
   if (uploaded === false)
     return
 
@@ -369,7 +379,6 @@ async function handleSubmit() {
     clear: usesQuerySecret.value && clearQuerySecret.value,
   }
 
-  saveLoading.value = true
   emit('save', gameserverData, secretPayload)
 }
 
@@ -554,8 +563,8 @@ onMounted(() => {
         <Button
           type="submit"
           variant="accent"
-          :loading="saveLoading"
-          :disabled="!isValid || saveLoading"
+          :loading="flushingUploads || props.saveLoading"
+          :disabled="!isValid || flushingUploads || props.saveLoading"
           @click.prevent="handleSubmit"
         >
           <template #start>
@@ -574,6 +583,7 @@ onMounted(() => {
           <Button
             variant="danger"
             square
+            :loading="props.deleteLoading"
             @click.prevent="handleDelete"
           >
             <Icon name="ph:trash" />

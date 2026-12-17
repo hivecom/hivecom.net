@@ -10,6 +10,9 @@ import { emptyReferendumForm, referendumFormFromRow, referendumFormPayload, vali
 const props = defineProps<{
   referendum: Tables<'referendums'> | null
   isEditMode: boolean
+  // The table runs the save and delete, so it owns their loading state.
+  saveLoading?: boolean
+  deleteLoading?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -27,9 +30,6 @@ const referendumForm = ref<ReferendumFormState>(emptyReferendumForm())
 
 const showDeleteConfirm = ref(false)
 
-const saveLoading = ref(false)
-const deleteLoading = ref(false)
-
 const validation = computed(() => validateReferendumForm(referendumForm.value))
 
 const isValid = computed(() => Object.values(validation.value).every(Boolean))
@@ -38,16 +38,6 @@ watch(
   () => props.referendum,
   (newReferendum) => {
     referendumForm.value = newReferendum ? referendumFormFromRow(newReferendum) : emptyReferendumForm()
-  },
-)
-
-watch(
-  () => isOpen.value,
-  (newIsOpen) => {
-    if (!newIsOpen) {
-      saveLoading.value = false
-      deleteLoading.value = false
-    }
   },
 )
 
@@ -63,7 +53,6 @@ function handleSubmit() {
   if (!referendumData)
     return
 
-  saveLoading.value = true
   emit('save', referendumData)
 }
 
@@ -77,8 +66,6 @@ function handleDelete() {
 function confirmDelete() {
   if (!props.referendum)
     return
-
-  deleteLoading.value = true
 
   emit('delete', props.referendum.id)
 }
@@ -120,7 +107,7 @@ const submitButtonText = computed(() => props.isEditMode ? 'Update Referendum' :
           type="submit"
           variant="accent"
           :disabled="!isValid"
-          :loading="saveLoading"
+          :loading="props.saveLoading"
           @click.prevent="handleSubmit"
         >
           <template #start>
@@ -139,7 +126,7 @@ const submitButtonText = computed(() => props.isEditMode ? 'Update Referendum' :
           <Button
             variant="danger"
             square
-            :loading="deleteLoading"
+            :loading="props.deleteLoading"
             @click.prevent="handleDelete"
           >
             <Icon name="ph:trash" />

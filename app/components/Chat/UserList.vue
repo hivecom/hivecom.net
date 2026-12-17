@@ -12,6 +12,7 @@ import { useDataUserSettings } from '@/composables/useDataUserSettings'
 import { channelRole, nickColor, useIrcChat } from '@/composables/useIrcChat'
 import { useIrcNickResolver } from '@/composables/useIrcNickResolver'
 import { useNow } from '@/composables/useNow'
+import { nickMatcher } from '@/lib/chat/nickPattern'
 import { useBreakpoint } from '@/lib/mediaQuery'
 
 const props = defineProps<{
@@ -59,8 +60,13 @@ function resolvedLastSeen(name: string): string | null {
   return resolved.value.get(name.toLowerCase())?.last_seen ?? null
 }
 
+// Nicks the user keeps out of this list in chat settings. Never their own.
+const isHidden = computed(() => nickMatcher(settings.value.chat_hidden_users))
+
 const displayUsers = computed(() =>
-  users.value.map(user => ({ ...user, role: channelRole(user.prefix) })),
+  users.value
+    .filter(user => user.name === nick.value || !isHidden.value(user.name))
+    .map(user => ({ ...user, role: channelRole(user.prefix) })),
 )
 
 const visibleUsers = computed(() =>
@@ -258,7 +264,7 @@ const menuUserData = computed(() =>
             No users.
           </p>
           <Button v-if="hiddenCount > 0" plain expand size="s" class="chat-users__show-all" @click="userListOpen = true">
-            Show all {{ displayUsers.length }} users
+            Show all {{ users.length }} users
           </Button>
         </Flex>
       </component>

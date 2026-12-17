@@ -8,6 +8,7 @@ import TableContainer from '@/components/Shared/TableContainer.vue'
 import UserLink from '@/components/Shared/UserLink.vue'
 import { useAdminPermissions } from '@/composables/useAdminPermissions'
 import { useEmailAdmin } from '@/composables/useEmailAdmin'
+import { messageFromError } from '@/lib/utils/common'
 import { fullDateTime } from '@/lib/utils/date'
 
 const PAGE_SIZE = 50
@@ -42,7 +43,7 @@ async function loadFirstPage() {
     nextToken.value = page.nextToken
   }
   catch (error: unknown) {
-    errorMessage.value = error instanceof Error ? error.message : 'Unable to load the suppression list'
+    errorMessage.value = messageFromError(error, 'Unable to load the suppression list')
   }
   finally {
     loading.value = false
@@ -65,7 +66,7 @@ async function loadMore() {
     nextToken.value = page.nextToken
   }
   catch (error: unknown) {
-    errorMessage.value = error instanceof Error ? error.message : 'Unable to load more addresses'
+    errorMessage.value = messageFromError(error, 'Unable to load more addresses')
   }
   finally {
     loadingMore.value = false
@@ -112,7 +113,7 @@ async function confirmRemove() {
   }
   catch (error: unknown) {
     pushToast('Could not remove the suppression', {
-      description: error instanceof Error ? error.message : 'Unknown error',
+      description: messageFromError(error, 'Unknown error'),
     })
   }
   finally {

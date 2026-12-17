@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Tables, TablesInsert, TablesUpdate } from '@/types/database.overrides'
-import { Alert, Button, defineTable, Flex, Pagination, Table } from '@dolanske/vui'
+import { Alert, Button, defineTable, Flex, Pagination, pushToast, Table } from '@dolanske/vui'
 import { computed, watch } from 'vue'
 import AdminActions from '@/components/Admin/Shared/AdminActions.vue'
 import TableSkeleton from '@/components/Admin/Shared/TableSkeleton.vue'
@@ -10,6 +10,7 @@ import TableContainer from '@/components/Shared/TableContainer.vue'
 import TimestampDate from '@/components/Shared/TimestampDate.vue'
 import { useAdminCrudTable } from '@/composables/useAdminCrudTable'
 import { useBreakpoint } from '@/lib/mediaQuery'
+import { messageFromError } from '@/lib/utils/common'
 import ServerDetails from './ServerDetails.vue'
 import ServerFilters from './ServerFilters.vue'
 import ServerForm from './ServerForm.vue'
@@ -122,7 +123,12 @@ watch(adminTablePerPage, (perPage) => {
 
 setSort('Address', 'asc')
 
+const saveLoading = ref(false)
+const deleteLoading = ref(false)
+
 async function handleServerSave(serverData: TablesInsert<'network_servers'> | TablesUpdate<'network_servers'>) {
+  saveLoading.value = true
+
   try {
     if (isEditMode.value && selectedServer.value) {
       const { error } = await supabase
@@ -160,11 +166,20 @@ async function handleServerSave(serverData: TablesInsert<'network_servers'> | Ta
     await fetchServers()
   }
   catch (err: unknown) {
-    errorMessage.value = err instanceof Error ? err.message : 'An error occurred while saving the server'
+    // A toast keeps the form open with the edits in it. errorMessage holds load
+    // failures from the composable and replaces the whole table.
+    pushToast('Failed to save server', {
+      description: messageFromError(err, 'Please try again.'),
+    })
+  }
+  finally {
+    saveLoading.value = false
   }
 }
 
 async function handleServerDelete(serverId: number) {
+  deleteLoading.value = true
+
   try {
     const { error } = await supabase.from('network_servers').delete().eq('id', serverId)
     if (error)
@@ -174,8 +189,13 @@ async function handleServerDelete(serverId: number) {
     await fetchServers()
   }
   catch (err: unknown) {
-    errorMessage.value = err instanceof Error ? err.message : 'An error occurred while deleting the server'
+    pushToast('Failed to delete server', {
+      description: messageFromError(err, 'Please try again.'),
+    })
     showServerForm.value = false
+  }
+  finally {
+    deleteLoading.value = false
   }
 }
 
@@ -319,6 +339,8 @@ function clearFilters() {
     v-model:is-open="showServerForm"
     :server="selectedServer"
     :is-edit-mode="isEditMode"
+    :save-loading="saveLoading"
+    :delete-loading="deleteLoading"
     @save="handleServerSave"
     @delete="handleServerDelete"
   />

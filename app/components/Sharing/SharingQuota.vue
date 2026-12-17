@@ -5,6 +5,7 @@ import KPICard from '@/components/Admin/KPICard.vue'
 import KPIContainer from '@/components/Admin/KPIContainer.vue'
 import { useDepot } from '@/composables/useDepot'
 import { formatBytes } from '@/lib/storageAssets'
+import { messageFromError } from '@/lib/utils/common'
 
 // Total uploads is owned by the file table (it already pages the list), so the
 // page threads it down here. Storage usage is fetched straight from the gateway.
@@ -41,7 +42,7 @@ async function fetchQuota() {
     quota.value = await getQuota()
   }
   catch (error: unknown) {
-    errorMessage.value = error instanceof Error ? error.message : 'Unable to load storage usage'
+    errorMessage.value = messageFromError(error, 'Unable to load storage usage')
   }
   finally {
     loading.value = false

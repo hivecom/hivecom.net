@@ -3,6 +3,7 @@ import type { CacheConfig } from './useCache'
 import type { Database } from '@/types/database.types'
 import { computed, getCurrentInstance, onUnmounted, readonly, ref, unref, watch } from 'vue'
 import { getUserAvatarUrl } from '@/lib/storage'
+import { messageFromError } from '@/lib/utils/common'
 import { useAvatarBus } from './useAvatarBus'
 import { useCache } from './useCache'
 
@@ -321,7 +322,7 @@ export function useDataUser(userId: string | Ref<string | null | undefined>, opt
     }
     catch (err) {
       console.error('Failed to fetch user data:', err)
-      error.value = err instanceof Error ? err.message : 'Failed to fetch user data'
+      error.value = messageFromError(err, 'Failed to fetch user data')
       user.value = null
     }
     finally {
@@ -650,7 +651,7 @@ export function useBulkDataUser(userIds: Ref<string[]>, options: useCacheUserDat
     }
     catch (err) {
       console.error('Failed to fetch bulk user data:', err)
-      error.value = err instanceof Error ? err.message : 'Failed to fetch user data'
+      error.value = messageFromError(err, 'Failed to fetch user data')
     }
     finally {
       loading.value = false

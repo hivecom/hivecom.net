@@ -19,7 +19,7 @@ import { computed, nextTick, onBeforeMount, onMounted, ref, watch, watchEffect }
 import { Line } from 'vue-chartjs'
 import { useUserTheme } from '@/composables/useUserTheme'
 import { getChartPalette, getLineChartDefaults } from '@/lib/charts'
-import { deepMergePlainObjects } from '@/lib/utils/common'
+import { deepMergePlainObjects, messageFromError } from '@/lib/utils/common'
 import { fullMonth } from '@/lib/utils/date'
 
 ChartJS.register(
@@ -84,7 +84,7 @@ async function fetchAllData() {
     })
   }
   catch (error: unknown) {
-    errorMessage.value = error instanceof Error ? error.message : 'An error occurred while loading user data'
+    errorMessage.value = messageFromError(error, 'An error occurred while loading user data')
   }
   finally {
     loading.value = false

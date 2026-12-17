@@ -19,6 +19,9 @@ const props = defineProps<{
   game: Tables<'games'> | null
   isEditMode: boolean
   prefill?: { name?: string, steam_id?: number }
+  // The table runs the save and delete, so it owns their loading state.
+  saveLoading?: boolean
+  deleteLoading?: boolean
 }>()
 
 const emit = defineEmits(['save', 'delete'])
@@ -85,7 +88,6 @@ const gameForm = ref({
 })
 
 const showDeleteConfirm = ref(false)
-const saving = ref(false)
 
 const assetsUploading = ref({
   icon: false,
@@ -506,7 +508,6 @@ watch(
 watch(isOpen, (open) => {
   if (!open) {
     resetForm()
-    saving.value = false
   }
 })
 
@@ -572,8 +573,6 @@ function handleClose() {
 function handleSubmit() {
   if (!isValid.value)
     return
-
-  saving.value = true
 
   const gameData = {
     ...gameDetailsPayload(detailsModel.value),
@@ -1026,8 +1025,8 @@ async function handleAssetRemove(assetType: 'icon' | 'cover' | 'background') {
         <Button
           type="submit"
           variant="accent"
-          :disabled="!isValid || saving"
-          :loading="saving"
+          :disabled="!isValid || props.saveLoading"
+          :loading="props.saveLoading"
           @click.prevent="handleSubmit"
         >
           <template #start>
@@ -1046,6 +1045,7 @@ async function handleAssetRemove(assetType: 'icon' | 'cover' | 'background') {
           <Button
             variant="danger"
             square
+            :loading="props.deleteLoading"
             @click.prevent="handleDelete"
           >
             <Icon name="ph:trash" />

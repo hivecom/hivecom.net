@@ -124,22 +124,15 @@ async function fetchRSVPCounts(force = false) {
   }
 
   try {
-    const [yesResult, tentativeResult, noResult] = await Promise.all([
-      supabase.from('event_rsvps').select('*', { count: 'exact', head: true }).eq('event_id', eventId).eq('rsvp', 'yes'),
-      supabase.from('event_rsvps').select('*', { count: 'exact', head: true }).eq('event_id', eventId).eq('rsvp', 'tentative'),
-      supabase.from('event_rsvps').select('*', { count: 'exact', head: true }).eq('event_id', eventId).eq('rsvp', 'no'),
-    ])
+    // Signed-out visitors can't read event_rsvps, so the counts come from an RPC.
+    const { data, error } = await supabase.rpc('get_event_rsvp_counts', { p_event_ids: [eventId] })
 
-    if (yesResult.error)
-      throw yesResult.error
-    if (tentativeResult.error)
-      throw tentativeResult.error
-    if (noResult.error)
-      throw noResult.error
+    if (error)
+      throw error
 
-    const yes = yesResult.count ?? 0
-    const tentative = tentativeResult.count ?? 0
-    const no = noResult.count ?? 0
+    const yes = data[0]?.yes ?? 0
+    const tentative = data[0]?.tentative ?? 0
+    const no = data[0]?.no ?? 0
     const counts: RsvpCountsEntry = { yes, tentative, no, total: yes + tentative + no }
 
     rsvpCounts.value = counts

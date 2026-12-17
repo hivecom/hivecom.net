@@ -10,6 +10,9 @@ import { emptyProjectForm, projectFormFromRow, projectFormPayload, validateProje
 const props = defineProps<{
   project: QueryProject | null
   isEditMode: boolean
+  // The table runs the save and delete, so it owns their loading state.
+  saveLoading?: boolean
+  deleteLoading?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -39,7 +42,7 @@ const formFieldsRef = ref<InstanceType<typeof ProjectFormFields> | null>(null)
 const projectForm = ref<ProjectFormState>(emptyProjectForm())
 
 const showDeleteConfirm = ref(false)
-const saveLoading = ref(false)
+const flushingUploads = ref(false)
 
 const validation = computed(() => validateProjectForm(projectForm.value))
 const isValid = computed(() => Object.values(validation.value).every(Boolean))
@@ -62,18 +65,21 @@ async function handleSubmit() {
 
   // Flush pending blob-placeholder media first, or blob: URLs get persisted and
   // render as missing media. The editor shows its own error toast, so just abort.
-  const uploaded = await formFieldsRef.value?.flushPendingUploads()
+  flushingUploads.value = true
+  let uploaded: boolean | undefined
+
+  try {
+    uploaded = await formFieldsRef.value?.flushPendingUploads()
+  }
+  finally {
+    flushingUploads.value = false
+  }
+
   if (uploaded === false)
     return
 
-  saveLoading.value = true
   emit('save', projectFormPayload(projectForm.value))
 }
-
-watch(isOpen, (open) => {
-  if (!open)
-    saveLoading.value = false
-})
 
 function handleDelete() {
   if (!props.project)
@@ -122,8 +128,8 @@ function confirmDelete() {
         <Button
           type="submit"
           variant="accent"
-          :disabled="!isValid || saveLoading"
-          :loading="saveLoading"
+          :disabled="!isValid || flushingUploads || props.saveLoading"
+          :loading="flushingUploads || props.saveLoading"
           @click.prevent="handleSubmit"
         >
           <template #start>
@@ -142,6 +148,7 @@ function confirmDelete() {
           <Button
             variant="danger"
             square
+            :loading="props.deleteLoading"
             @click.prevent="handleDelete"
           >
             <Icon name="ph:trash" />

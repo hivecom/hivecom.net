@@ -5,6 +5,7 @@ import { computed, ref } from 'vue'
 import ConfirmModal from '@/components/Shared/ConfirmModal.vue'
 import ResponsiveButton from '@/components/Shared/ResponsiveButton.vue'
 import { useDiscussionCache } from '@/composables/useDiscussionCache'
+import { messageFromError } from '@/lib/utils/common'
 
 type DiscussionRecord = Tables<'discussions'>
 
@@ -59,7 +60,7 @@ async function applyLock(nextValue: boolean) {
   }
   catch (error) {
     pushToast('Failed to update discussion', {
-      description: error instanceof Error ? error.message : 'Unknown error',
+      description: messageFromError(error, 'Unknown error'),
     })
   }
   finally {
@@ -82,7 +83,7 @@ async function applyPin(nextValue: boolean) {
   }
   catch (error) {
     pushToast('Failed to update discussion', {
-      description: error instanceof Error ? error.message : 'Unknown error',
+      description: messageFromError(error, 'Unknown error'),
     })
   }
   finally {
@@ -106,7 +107,7 @@ async function applyArchive(nextValue: boolean) {
   }
   catch (error) {
     pushToast('Failed to update discussion', {
-      description: error instanceof Error ? error.message : 'Unknown error',
+      description: messageFromError(error, 'Unknown error'),
     })
   }
   finally {
@@ -150,7 +151,7 @@ async function handleDeletion() {
   }
   catch (error) {
     pushToast('Failed to update discussion', {
-      description: error instanceof Error ? error.message : 'Unknown error',
+      description: messageFromError(error, 'Unknown error'),
     })
   }
   finally {

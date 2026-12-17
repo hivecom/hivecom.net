@@ -2,7 +2,7 @@ import type { ConnectContext, ConnectGameFields } from '@/composables/useGameCon
 import type { Database } from '@/types/database.types'
 import { useSupabaseUser } from '#imports'
 import { buildConnectContext } from '@/composables/useGameConnect'
-import { unwrapJoin } from '@/lib/utils/common'
+import { messageFromError, unwrapJoin } from '@/lib/utils/common'
 
 export type LinkPreviewType = 'forum-discussion' | 'profile' | 'gameserver' | 'event' | 'vote' | 'unknown'
 
@@ -513,7 +513,7 @@ export function useDataLinkPreview(url: string) {
       }
     }
     catch (err) {
-      error.value = err instanceof Error ? err.message : 'Failed to load preview'
+      error.value = messageFromError(err, 'Failed to load preview')
       data.value = { type: 'unknown', href: url, label: url }
     }
     finally {

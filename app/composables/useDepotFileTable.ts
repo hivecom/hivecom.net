@@ -5,6 +5,7 @@ import { defineTable, paginate, pushToast } from '@dolanske/vui'
 import { watchDebounced } from '@vueuse/core'
 import { computed, onBeforeMount, ref, watch } from 'vue'
 import { depotFileToStorageAsset } from '@/composables/useDepot'
+import { messageFromError } from '@/lib/utils/common'
 
 export type DepotFileSortCol = 'uploaded_at' | 'file_size'
 
@@ -86,7 +87,7 @@ export function useDepotFileTable<T extends DepotFile>(options: UseDepotFileTabl
       total.value = count
     }
     catch (err) {
-      errorMessage.value = err instanceof Error ? err.message : loadErrorMessage
+      errorMessage.value = messageFromError(err, loadErrorMessage)
       files.value = []
       total.value = 0
     }
@@ -202,7 +203,7 @@ export function useDepotFileTable<T extends DepotFile>(options: UseDepotFileTabl
       refreshSignal.value++
     }
     catch (err) {
-      pushToast(err instanceof Error ? err.message : 'Could not delete upload')
+      pushToast(messageFromError(err, 'Could not delete upload'))
     }
     finally {
       deleting.value = false
@@ -241,7 +242,7 @@ export function useDepotFileTable<T extends DepotFile>(options: UseDepotFileTabl
       refreshSignal.value++
     }
     catch (err) {
-      pushToast(err instanceof Error ? err.message : 'Could not delete uploads')
+      pushToast(messageFromError(err, 'Could not delete uploads'))
     }
     finally {
       bulkDeleting.value = false

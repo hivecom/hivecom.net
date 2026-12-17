@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 
+import { messageFromError } from '@/lib/utils/common'
 import KPICard from '../KPICard.vue'
 import KPIContainer from '../KPIContainer.vue'
 
@@ -100,7 +101,7 @@ async function fetchUserMetrics() {
     metrics.value = newMetrics
   }
   catch (error: unknown) {
-    errorMessage.value = error instanceof Error ? error.message : 'Failed to fetch user metrics'
+    errorMessage.value = messageFromError(error, 'Failed to fetch user metrics')
   }
   finally {
     loading.value = false

@@ -31,6 +31,7 @@ import { useBreakpoint } from '@/lib/mediaQuery'
 import { forgetPendingMedia, livePendingMedia, loadPendingMedia, rememberPendingMedia } from '@/lib/pendingMedia'
 import { allowedAudioTypes, allowedDataExtensions, allowedDataTypes, allowedMediaExtensions, allowedMediaTypes, allowedVideoTypes, compressImageToFit, convertImageToWebP, stripImageMetadata } from '@/lib/storage'
 import { BUCKET_SIZE_LIMITS, formatBytes, FORUMS_BUCKET_ID } from '@/lib/storageAssets'
+import { messageFromError } from '@/lib/utils/common'
 import EditorContextMenu from './EditorContextMenu.vue'
 import EditorMathModal from './EditorMathModal.vue'
 import EditorTableMenu from './EditorTableMenu.vue'
@@ -977,7 +978,7 @@ async function flushPendingUploads(): Promise<boolean> {
             lastError = error
           }
           catch (err) {
-            lastError = { message: err instanceof Error ? err.message : String(err) }
+            lastError = { message: messageFromError(err, String(err)) }
           }
           finally {
             if (timeoutId !== undefined)

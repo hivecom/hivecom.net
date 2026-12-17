@@ -5,6 +5,7 @@ import { Flex } from '@dolanske/vui'
 import ConfirmModal from '@/components/Shared/ConfirmModal.vue'
 import { SUBSCRIPTION_SELECT, useDiscussionSubscriptionsCache } from '@/composables/useDiscussionSubscriptionsCache'
 import { getDiscussionHref } from '@/lib/discussions'
+import { messageFromError } from '@/lib/utils/common'
 import NotificationCardEmpty from './NotificationCardEmpty.vue'
 import NotificationCardError from './NotificationCardError.vue'
 import NotificationCardLoading from './NotificationCardLoading.vue'
@@ -94,7 +95,7 @@ async function load() {
     loaded.value = true
   }
   catch (err) {
-    error.value = err instanceof Error ? err.message : 'Failed to load subscriptions'
+    error.value = messageFromError(err, 'Failed to load subscriptions')
   }
   finally {
     loading.value = false

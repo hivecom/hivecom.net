@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Ref } from 'vue'
 import type { Tables } from '@/types/database.overrides'
-import { Alert, Button, defineTable, DropdownItem, Flex, Input, Pagination, Table } from '@dolanske/vui'
+import { Alert, Button, defineTable, DropdownItem, Flex, Input, Pagination, pushToast, Table } from '@dolanske/vui'
 import { computed, inject, ref, watch } from 'vue'
 import AdminActions from '@/components/Admin/Shared/AdminActions.vue'
 import TableSkeleton from '@/components/Admin/Shared/TableSkeleton.vue'
@@ -12,6 +12,7 @@ import TimestampDate from '@/components/Shared/TimestampDate.vue'
 
 import { useAdminCrudTable } from '@/composables/useAdminCrudTable'
 import { useBreakpoint } from '@/lib/mediaQuery'
+import { messageFromError } from '@/lib/utils/common'
 import MOTDEditModal from './MOTDEditModal.vue'
 
 type Motd = Tables<'motds'>
@@ -61,6 +62,8 @@ const {
   defaultSort: { column: 'Created', direction: 'desc' },
 })
 
+const saveLoading = ref(false)
+
 const displayRows = computed(() => filteredRows.value.map(row => ({ ...row, id: row._original.id })))
 
 const { headers, rows, pagination, setPage, setSort, selectedRows, deselectAllRows, options } = defineTable(displayRows, {
@@ -81,7 +84,8 @@ const shouldShowPagination = computed(() => {
 setSort('Created', 'desc')
 
 async function handleSave(payload: { id?: number, message: string }) {
-  errorMessage.value = ''
+  saveLoading.value = true
+
   const now = new Date().toISOString()
 
   try {
@@ -117,17 +121,20 @@ async function handleSave(payload: { id?: number, message: string }) {
     await fetchMotds()
   }
   catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : 'Failed to save MOTD'
+    // A toast keeps the modal open with the edits in it. errorMessage is for
+    // load failures: it replaces the whole table.
+    pushToast('Failed to save MOTD', {
+      description: messageFromError(error, 'Please try again.'),
+    })
   }
   finally {
+    saveLoading.value = false
     if (payload.id)
       setActionLoading(payload.id, 'edit', false)
   }
 }
 
 async function handleDelete(ids: number[]) {
-  errorMessage.value = ''
-
   try {
     for (const id of ids)
       setActionLoading(id, 'delete', true)
@@ -143,7 +150,9 @@ async function handleDelete(ids: number[]) {
     await fetchMotds()
   }
   catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : 'Failed to delete MOTD'
+    pushToast(ids.length === 1 ? 'Failed to delete MOTD' : 'Failed to delete MOTDs', {
+      description: messageFromError(error, 'Please try again.'),
+    })
   }
   finally {
     for (const id of ids)
@@ -169,7 +178,6 @@ async function handleBulkDelete() {
         <Input
           v-model="search"
           placeholder="Search messages"
-          clearable
           :expand="isBelowMedium"
         >
           <template #start>
@@ -277,6 +285,7 @@ async function handleBulkDelete() {
     v-model:open="showModal"
     :entry="selectedEntry"
     :is-edit-mode="isEditMode"
+    :save-loading="saveLoading"
     @save="handleSave"
   />
 

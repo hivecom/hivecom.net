@@ -6,6 +6,7 @@ import { ref, watch } from 'vue'
 import GameServerDetailsFields from '@/components/GameServers/GameServerDetailsFields.vue'
 import { invalidateGameserversCache } from '@/composables/useDataGameservers'
 import { gameServerDetailsFromRow, gameServerDetailsPayload } from '@/lib/gameservers'
+import { messageFromError } from '@/lib/utils/common'
 
 const props = defineProps<{
   gameserver: Pick<Tables<'network_gameservers'>, 'id' | 'name' | 'addresses' | 'description' | 'markdown'>
@@ -66,7 +67,7 @@ async function handleSubmit() {
     emit('saved')
   }
   catch (err) {
-    saveError.value = err instanceof Error ? err.message : 'Failed to update game server. Please try again.'
+    saveError.value = messageFromError(err, 'Failed to update game server. Please try again.')
   }
   finally {
     saveLoading.value = false

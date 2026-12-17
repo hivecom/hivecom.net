@@ -7,6 +7,9 @@
   "context_servers": {
     "supabase-local": {
       "url": "http://127.0.0.1:54321/mcp"
+    },
+    "supabase-prod": {
+      "url": "https://mcp.supabase.com/mcp?project_ref=camqocmuyolpjjbnbcha&read_only=true"
     }
   },
   "language_servers": ["!prettier", "..."],

@@ -9,6 +9,7 @@ import type { Database } from '@/types/database.types'
 import { readonly, ref } from 'vue'
 import { useCacheModule } from '@/composables/useCacheModule'
 import { CACHE_NAMESPACES } from '@/lib/cache/namespaces'
+import { messageFromError } from '@/lib/utils/common'
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -194,7 +195,7 @@ export function useDiscussionRepliesCache() {
       return page
     }
     catch (err) {
-      error.value = err instanceof Error ? err.message : 'Failed to fetch replies'
+      error.value = messageFromError(err, 'Failed to fetch replies')
       return null
     }
     finally {
@@ -262,7 +263,7 @@ export function useDiscussionRepliesCache() {
       }
     }
     catch (err) {
-      error.value = err instanceof Error ? err.message : 'Failed to locate reply'
+      error.value = messageFromError(err, 'Failed to locate reply')
       return null
     }
   }

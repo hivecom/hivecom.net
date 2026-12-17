@@ -5,6 +5,7 @@ import { computed, ref } from 'vue'
 import BanUserModal from '@/components/Admin/Users/BanUserModal.vue'
 import ConfirmModal from '@/components/Shared/ConfirmModal.vue'
 import { usePermissions } from '@/composables/usePermissions'
+import { messageFromError } from '@/lib/utils/common'
 
 const props = defineProps<{
   profile: Tables<'profiles'>
@@ -51,7 +52,7 @@ async function setBan(banDuration: string, banReason?: string) {
   }
   catch (error) {
     pushToast(banDuration === 'none' ? 'Failed to unban user' : 'Failed to ban user', {
-      description: error instanceof Error ? error.message : 'Unknown error',
+      description: messageFromError(error, 'Unknown error'),
     })
   }
   finally {

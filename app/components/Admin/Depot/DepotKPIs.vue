@@ -2,6 +2,7 @@
 import { onBeforeMount, ref, watch } from 'vue'
 import StorageKPIRow from '@/components/Admin/Shared/StorageKPIRow.vue'
 import { useDepot } from '@/composables/useDepot'
+import { messageFromError } from '@/lib/utils/common'
 
 // Bumped by the table after a delete so the cards refetch.
 const refreshSignal = defineModel<number>('refreshSignal', { default: 0 })
@@ -19,7 +20,7 @@ async function fetchMetrics() {
     metrics.value = await adminMetrics()
   }
   catch (error: unknown) {
-    errorMessage.value = error instanceof Error ? error.message : 'Unable to load depot metrics'
+    errorMessage.value = messageFromError(error, 'Unable to load depot metrics')
   }
   finally {
     loading.value = false

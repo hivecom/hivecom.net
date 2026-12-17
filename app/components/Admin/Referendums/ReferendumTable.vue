@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Ref } from 'vue'
 import type { Tables, TablesInsert, TablesUpdate } from '@/types/database.overrides'
-import { Alert, Badge, Button, defineTable, DropdownItem, Flex, paginate, Pagination, Table } from '@dolanske/vui'
+import { Alert, Badge, Button, defineTable, DropdownItem, Flex, paginate, Pagination, pushToast, Table } from '@dolanske/vui'
 import { watchDebounced } from '@vueuse/core'
 import { capitalize, computed, inject, onBeforeMount, ref, watch } from 'vue'
 import AdminActions from '@/components/Admin/Shared/AdminActions.vue'
@@ -14,6 +14,7 @@ import TimestampDate from '@/components/Shared/TimestampDate.vue'
 import { useTableActions } from '@/composables/useTableActions'
 import { useBreakpoint } from '@/lib/mediaQuery'
 import { getReferendumStatus, getReferendumStatusVariant } from '@/lib/referendums'
+import { messageFromError } from '@/lib/utils/common'
 import ReferendumDetails from './ReferendumDetails.vue'
 import ReferendumFilters from './ReferendumFilters.vue'
 import ReferendumForm from './ReferendumForm.vue'
@@ -82,6 +83,8 @@ const visibilityOptions: SelectOption[] = [
 const loading = ref(false)
 const initialLoad = ref(true)
 const errorMessage = ref('')
+const saveLoading = ref(false)
+const deleteLoading = ref(false)
 const items = ref<RpcReferendum[]>([])
 
 const search = ref('')
@@ -187,7 +190,7 @@ async function fetchReferendums() {
     totalCount.value = fetched[0]?.total_count ?? 0
   }
   catch (err) {
-    errorMessage.value = err instanceof Error ? err.message : 'Failed to load referendums'
+    errorMessage.value = messageFromError(err, 'Failed to load referendums')
   }
   finally {
     initialLoad.value = false
@@ -228,6 +231,8 @@ function handleEditFromDetails(referendum: RpcReferendum) {
 // ─── Save / delete ────────────────────────────────────────────────────────────
 
 async function handleReferendumSave(referendumData: TablesInsert<'referendums'> | TablesUpdate<'referendums'>) {
+  saveLoading.value = true
+
   try {
     if (isEditMode.value && selectedReferendum.value) {
       const { error } = await supabase
@@ -258,15 +263,24 @@ async function handleReferendumSave(referendumData: TablesInsert<'referendums'> 
     await fetchReferendums()
   }
   catch (err: unknown) {
-    errorMessage.value = err instanceof Error ? err.message : 'An error occurred while saving the referendum'
+    // A toast keeps the form open with the edits in it. errorMessage is for
+    // load failures: it replaces the whole table, form included.
+    pushToast('Failed to save referendum', {
+      description: messageFromError(err, 'Please try again.'),
+    })
+  }
+  finally {
+    saveLoading.value = false
   }
 }
 
 async function handleReferendumsDelete(referendumIds: number[]) {
-  try {
-    if (referendumIds.length === 0)
-      return
+  if (referendumIds.length === 0)
+    return
 
+  deleteLoading.value = true
+
+  try {
     const { error } = await supabase
       .from('referendums')
       .delete()
@@ -280,7 +294,12 @@ async function handleReferendumsDelete(referendumIds: number[]) {
     await fetchReferendums()
   }
   catch (err: unknown) {
-    errorMessage.value = err instanceof Error ? err.message : 'An error occurred while deleting the referendum'
+    pushToast(referendumIds.length === 1 ? 'Failed to delete referendum' : 'Failed to delete referendums', {
+      description: messageFromError(err, 'Please try again.'),
+    })
+  }
+  finally {
+    deleteLoading.value = false
   }
 }
 
@@ -565,6 +584,8 @@ onBeforeMount(async () => {
       v-model:is-open="showReferendumForm"
       :referendum="selectedReferendumAsTable"
       :is-edit-mode="isEditMode"
+      :save-loading="saveLoading"
+      :delete-loading="deleteLoading"
       @save="handleReferendumSave"
       @delete="(referendumId) => handleReferendumsDelete([referendumId])"
     />

@@ -4,6 +4,7 @@ import type { Tables } from '@/types/database.overrides'
 import { computed, onMounted, ref, watch } from 'vue'
 import KPICard from '@/components/Admin/KPICard.vue'
 import KPIContainer from '@/components/Admin/KPIContainer.vue'
+import { messageFromError } from '@/lib/utils/common'
 import { formatDurationCompact } from '@/lib/utils/duration'
 
 const refreshSignal = defineModel<number>('refreshSignal', { default: 0 })
@@ -123,7 +124,7 @@ async function fetchDiscussions() {
     discussions.value = data || []
   }
   catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : 'Failed to load discussion data'
+    errorMessage.value = messageFromError(error, 'Failed to load discussion data')
   }
   finally {
     loading.value = false

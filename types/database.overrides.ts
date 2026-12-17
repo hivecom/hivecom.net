@@ -87,6 +87,8 @@ interface TableColumnOverrides {
       chat_font_size: number
       chat_mobile_font_size: number
       chat_mention_keywords: string[]
+      // Nicks or globs left out of the channel user list. See lib/chat/nickPattern.
+      chat_hidden_users: string[]
       chat_browser_notifications: boolean
       chat_sound_mention_choice: string
       chat_sound_message_choice: string

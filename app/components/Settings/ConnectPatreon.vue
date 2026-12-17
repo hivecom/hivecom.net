@@ -2,6 +2,7 @@
 import { Button, pushToast } from '@dolanske/vui'
 
 import SharedErrorToast from '@/components/Shared/ErrorToast.vue'
+import { messageFromError } from '@/lib/utils/common'
 
 const props = withDefaults(defineProps<{ expand?: boolean }>(), {
   expand: false,
@@ -47,7 +48,7 @@ async function connectPatreon() {
     }
   }
   catch (err) {
-    error.value = err instanceof Error ? err.message : 'An unknown error occurred'
+    error.value = messageFromError(err, 'An unknown error occurred')
     console.error('Error initiating Patreon connection:', err)
     isConnecting.value = false
 

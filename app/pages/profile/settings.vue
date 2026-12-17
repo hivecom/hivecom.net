@@ -11,7 +11,7 @@ import MfaCard from '@/components/Settings/MfaCard.vue'
 import PasskeyCard from '@/components/Settings/PasskeyCard.vue'
 import RichPresencePromptModal from '@/components/Settings/RichPresencePromptModal.vue'
 import { useSessionReady } from '@/composables/useSessionReady'
-import { scrollToId } from '@/lib/utils/common'
+import { messageFromError, scrollToId } from '@/lib/utils/common'
 
 const route = useRoute()
 
@@ -61,7 +61,7 @@ async function fetchProfile() {
     profile.value = data
   }
   catch (error) {
-    profileError.value = error instanceof Error ? error.message : 'Failed to load profile.'
+    profileError.value = messageFromError(error, 'Failed to load profile.')
     profile.value = null
   }
   finally {

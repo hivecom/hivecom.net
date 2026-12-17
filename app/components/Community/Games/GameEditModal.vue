@@ -6,6 +6,7 @@ import { computed, ref, watch } from 'vue'
 import GameDetailsFields from '@/components/Community/Games/GameDetailsFields.vue'
 import { invalidateGamesCache } from '@/composables/useDataGames'
 import { gameDetailsFromRow, gameDetailsPayload, validateGameDetails } from '@/lib/games/details'
+import { messageFromError } from '@/lib/utils/common'
 
 const props = defineProps<{
   game: Tables<'games'>
@@ -62,7 +63,7 @@ async function handleSubmit() {
     emit('saved')
   }
   catch (err) {
-    saveError.value = err instanceof Error ? err.message : 'Failed to update game. Please try again.'
+    saveError.value = messageFromError(err, 'Failed to update game. Please try again.')
   }
   finally {
     saveLoading.value = false

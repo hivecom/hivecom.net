@@ -6,6 +6,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import constants from '~~/constants.json'
 import { useBreakpoint } from '@/lib/mediaQuery'
 import { identityKey, normalizeTeamSpeakIdentities } from '@/lib/teamspeak'
+import { messageFromError } from '@/lib/utils/common'
 import { fullDateTime } from '@/lib/utils/date'
 
 interface SelectOption {
@@ -210,7 +211,7 @@ async function handleRequest() {
   }
   catch (error) {
     formError.value = extractFunctionsErrorMessage(error)
-      ?? (error instanceof Error ? error.message : 'Unable to start TeamSpeak verification.')
+      ?? messageFromError(error, 'Unable to start TeamSpeak verification.')
   }
   finally {
     requestLoading.value = false
@@ -254,7 +255,7 @@ async function handleConfirm() {
     emit('linked')
   }
   catch (error) {
-    formError.value = error instanceof Error ? error.message : 'Unable to confirm verification token.'
+    formError.value = messageFromError(error, 'Unable to confirm verification token.')
   }
   finally {
     confirmLoading.value = false
@@ -290,7 +291,7 @@ async function handleUnlink(identity: TeamSpeakIdentityRecord) {
       resetFlow('request')
   }
   catch (error) {
-    formError.value = error instanceof Error ? error.message : 'Unable to unlink TeamSpeak identity.'
+    formError.value = messageFromError(error, 'Unable to unlink TeamSpeak identity.')
   }
   finally {
     unlinking[key] = false
@@ -323,7 +324,7 @@ async function handleUnlinkAll() {
     resetFlow('request')
   }
   catch (error) {
-    formError.value = error instanceof Error ? error.message : 'Unable to unlink TeamSpeak identities.'
+    formError.value = messageFromError(error, 'Unable to unlink TeamSpeak identities.')
   }
   finally {
     unlinking.__all__ = false

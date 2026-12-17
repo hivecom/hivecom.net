@@ -8,6 +8,7 @@ import { useCache } from '@/composables/useCache'
 import { CACHE_NAMESPACES } from '@/lib/cache/namespaces'
 import { useBreakpoint } from '@/lib/mediaQuery'
 import { DEFAULT_THEME } from '@/lib/theme'
+import { messageFromError } from '@/lib/utils/common'
 import ThemeCard from './ThemeCard.vue'
 
 type ThemeRow = Database['public']['Tables']['themes']['Row']
@@ -216,7 +217,7 @@ async function fetchPage(tab: GalleryTab, page: number, searchValue: string) {
     totalCount.value = count ?? 0
   }
   catch (err) {
-    error.value = err instanceof Error ? err.message : 'Failed to fetch themes'
+    error.value = messageFromError(err, 'Failed to fetch themes')
     items.value = []
     totalCount.value = 0
   }

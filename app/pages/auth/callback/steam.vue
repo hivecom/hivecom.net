@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Button, Card, Flex, Spinner } from '@dolanske/vui'
 import { useSessionReady } from '@/composables/useSessionReady'
+import { messageFromError } from '@/lib/utils/common'
 
 const { waitForSessionReady } = useSessionReady()
 
@@ -93,7 +94,7 @@ async function handleCallback() {
   catch (err) {
     console.error('Steam callback error:', err)
     status.value = 'error'
-    errorMessage.value = err instanceof Error ? err.message : 'Failed to verify Steam authentication.'
+    errorMessage.value = messageFromError(err, 'Failed to verify Steam authentication.')
   }
 }
 

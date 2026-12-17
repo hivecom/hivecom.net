@@ -2,6 +2,7 @@ import type { ComputedRef, Ref } from 'vue'
 import type { PermissionResource } from '@/types/database.overrides'
 import { computed, inject, onBeforeMount, ref, watch } from 'vue'
 import { useTableActions } from '@/composables/useTableActions'
+import { messageFromError } from '@/lib/utils/common'
 
 const TRAILING_S_RE = /s$/
 
@@ -168,7 +169,7 @@ export function useAdminCrudTable<
       }
     }
     catch (err: unknown) {
-      errorMessage.value = err instanceof Error ? err.message : `Failed to load ${resourceType}`
+      errorMessage.value = messageFromError(err, `Failed to load ${resourceType}`)
     }
     finally {
       loading.value = false

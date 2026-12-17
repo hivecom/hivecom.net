@@ -3,6 +3,7 @@ import type { Database } from '@/types/database.types'
 import { ref, unref, watch } from 'vue'
 import { useCache } from '@/composables/useCache'
 import { CACHE_NAMESPACES } from '@/lib/cache/namespaces'
+import { messageFromError } from '@/lib/utils/common'
 
 // `metadata` is a plain object to avoid TS2589: the generated Json type is
 // recursive and goes "excessively deep" when wrapped in Ref<>.
@@ -77,7 +78,7 @@ export function useDataProfileBadges(
       badges.value = rows
     }
     catch (err) {
-      error.value = err instanceof Error ? err.message : 'Failed to fetch profile badges'
+      error.value = messageFromError(err, 'Failed to fetch profile badges')
       badges.value = []
     }
     finally {

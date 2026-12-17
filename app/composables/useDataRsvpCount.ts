@@ -4,6 +4,7 @@ import { onMounted, ref, watch } from 'vue'
 import { useCache } from '@/composables/useCache'
 import { useRsvpBus } from '@/composables/useRsvpBus'
 import { CACHE_NAMESPACES } from '@/lib/cache/namespaces'
+import { messageFromError } from '@/lib/utils/common'
 import { isSeriesActive, nextOccurrenceDate } from '@/lib/utils/rrule'
 
 // Module-level so every instance for an event shares one cache entry.
@@ -14,9 +15,10 @@ function countCacheKey(eventId: number): string {
 }
 
 /**
- * Recurring events count through get_effective_rsvps_for_occurrence, which
- * applies the occurrence window and series fallback. One-off events use a
- * direct count.
+ * Recurring events count through get_event_going_count_for_occurrence, which
+ * applies the occurrence window and series fallback. One-off events count
+ * their yes rows. Both are RPCs because signed-out visitors see the number but
+ * can't read event_rsvps.
  */
 export function useDataRsvpCount(eventSource: MaybeRefOrGetter<Tables<'events'> | null | undefined>) {
   const supabase = useSupabaseClient<Database>()
@@ -52,7 +54,7 @@ export function useDataRsvpCount(eventSource: MaybeRefOrGetter<Tables<'events'> 
       if (event != null && isSeriesActive(event)) {
         const nextDate = nextOccurrenceDate(event)
         const { data, error: fetchError } = await supabase
-          .rpc('get_effective_rsvps_for_occurrence', {
+          .rpc('get_event_going_count_for_occurrence', {
             p_event_id: id,
             ...(nextDate != null ? { p_occurrence_date: nextDate.toISOString() } : {}),
           })
@@ -60,26 +62,23 @@ export function useDataRsvpCount(eventSource: MaybeRefOrGetter<Tables<'events'> 
         if (fetchError)
           throw fetchError
 
-        result = (data ?? []).filter((r: { rsvp: string }) => r.rsvp === 'yes').length
+        result = data
       }
       else {
-        const { count, error: fetchError } = await supabase
-          .from('event_rsvps')
-          .select('*', { count: 'exact', head: true })
-          .eq('event_id', id)
-          .eq('rsvp', 'yes')
+        const { data, error: fetchError } = await supabase
+          .rpc('get_event_rsvp_counts', { p_event_ids: [id] })
 
         if (fetchError)
           throw fetchError
 
-        result = count ?? 0
+        result = data[0]?.yes ?? 0
       }
 
       goingCount.value = result
       _rsvpCountCache.set(countCacheKey(id), result)
     }
     catch (err) {
-      error.value = err instanceof Error ? err.message : 'Failed to fetch RSVP count'
+      error.value = messageFromError(err, 'Failed to fetch RSVP count')
     }
     finally {
       loading.value = false

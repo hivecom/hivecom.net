@@ -11,6 +11,7 @@ import { useEventTiming } from '@/composables/useEventTiming'
 import { useRsvpBus } from '@/composables/useRsvpBus'
 import { CACHE_NAMESPACES } from '@/lib/cache/namespaces'
 import { useBreakpoint } from '@/lib/mediaQuery'
+import { messageFromError } from '@/lib/utils/common'
 import { isSeriesActive, nextOccurrenceDate } from '@/lib/utils/rrule'
 
 interface Props {
@@ -160,7 +161,7 @@ async function fetchRSVPs(force = false) {
   }
   catch (err) {
     console.error('Error fetching RSVPs:', err)
-    error.value = err instanceof Error ? err.message : 'Failed to load RSVPs'
+    error.value = messageFromError(err, 'Failed to load RSVPs')
   }
   finally {
     loading.value = false

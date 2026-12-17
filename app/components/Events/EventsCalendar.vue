@@ -7,7 +7,7 @@ import dayjs from 'dayjs'
 import { useCache } from '@/composables/useCache'
 import { CACHE_NAMESPACES } from '@/lib/cache/namespaces'
 import { useBreakpoint } from '@/lib/mediaQuery'
-import { createArray } from '@/lib/utils/common'
+import { createArray, messageFromError } from '@/lib/utils/common'
 import { expandRecurringEvent } from '@/lib/utils/rrule'
 import EventCalendarColumnList from './EventCalendarColumnList.vue'
 import EventCalendarDayPopover from './EventCalendarDayPopover.vue'
@@ -185,7 +185,7 @@ async function fetchWindow(start: dayjs.Dayjs, columns: number) {
       applyWindow(start, columns)
   }
   catch (err) {
-    errorMessage.value = err instanceof Error ? err.message : 'Failed to load events'
+    errorMessage.value = messageFromError(err, 'Failed to load events')
   }
   finally {
     fetching.value = false

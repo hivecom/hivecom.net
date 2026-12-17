@@ -2,7 +2,7 @@
 import type { QueryData } from '@supabase/supabase-js'
 import type { MetricsHistoryEntry } from '@/composables/useDataMetrics'
 import type { Tables, TablesInsert, TablesUpdate } from '@/types/database.overrides'
-import { Alert, Badge, Button, defineTable, DropdownItem, Flex, Pagination, Table } from '@dolanske/vui'
+import { Alert, Badge, Button, defineTable, DropdownItem, Flex, Pagination, pushToast, Table } from '@dolanske/vui'
 import { computed, onMounted, watch } from 'vue'
 import AdminActions from '@/components/Admin/Shared/AdminActions.vue'
 import TableSkeleton from '@/components/Admin/Shared/TableSkeleton.vue'
@@ -18,6 +18,7 @@ import { invalidateGameserversCache } from '@/composables/useDataGameservers'
 import { useDataMetrics } from '@/composables/useDataMetrics'
 import { useDiscussionSubscriptionsCache } from '@/composables/useDiscussionSubscriptionsCache'
 import { useBreakpoint } from '@/lib/mediaQuery'
+import { messageFromError } from '@/lib/utils/common'
 import { metricsPlayerCount } from '@/types/metrics'
 import GameserverDetails from './GameServerDetails.vue'
 import GameserverFilters from './GameServerFilters.vue'
@@ -262,10 +263,15 @@ async function persistGameserverSecret(gameserverId: number, payload: Gameserver
   }
 }
 
+const saveLoading = ref(false)
+const deleteLoading = ref(false)
+
 async function handleGameserverSave(
   gameserverData: TablesInsert<'network_gameservers'> | TablesUpdate<'network_gameservers'>,
   secretPayload?: GameserverSecretPayload,
 ) {
+  saveLoading.value = true
+
   try {
     let gameserverId: number | null = null
 
@@ -311,11 +317,20 @@ async function handleGameserverSave(
     await fetchGameservers()
   }
   catch (err: unknown) {
-    errorMessage.value = err instanceof Error ? err.message : 'An error occurred while saving the game server'
+    // A toast keeps the form open with the edits in it. errorMessage holds load
+    // failures from the composable and replaces the whole table.
+    pushToast('Failed to save game server', {
+      description: messageFromError(err, 'Please try again.'),
+    })
+  }
+  finally {
+    saveLoading.value = false
   }
 }
 
 async function handleGameserversDelete(gameserverIds: number[]) {
+  deleteLoading.value = true
+
   try {
     const { error } = await supabase
       .from('network_gameservers')
@@ -329,7 +344,12 @@ async function handleGameserversDelete(gameserverIds: number[]) {
     await fetchGameservers()
   }
   catch (err: unknown) {
-    errorMessage.value = err instanceof Error ? err.message : 'An error occurred while deleting the game server'
+    pushToast(gameserverIds.length === 1 ? 'Failed to delete game server' : 'Failed to delete game servers', {
+      description: messageFromError(err, 'Please try again.'),
+    })
+  }
+  finally {
+    deleteLoading.value = false
   }
 }
 
@@ -538,6 +558,8 @@ async function handleBulkDelete() {
     v-model:is-open="showGameserverForm"
     :gameserver="selectedGameserver"
     :is-edit-mode="isEditMode"
+    :save-loading="saveLoading"
+    :delete-loading="deleteLoading"
     @save="handleGameserverSave"
     @delete="(id: number) => handleGameserversDelete([id])"
   />

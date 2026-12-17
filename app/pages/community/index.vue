@@ -17,6 +17,7 @@ import { patchProfileLastSeen } from '@/composables/useDataUser'
 import { isBanActive } from '@/lib/banStatus'
 import { CACHE_NAMESPACES } from '@/lib/cache/namespaces'
 import { useBreakpoint } from '@/lib/mediaQuery'
+import { messageFromError } from '@/lib/utils/common'
 import { getBirthdayPatterns } from '@/lib/utils/date'
 import { shuffleArray } from '@/lib/utils/random'
 
@@ -246,7 +247,7 @@ async function fetchCommunityData() {
   }
   catch (err) {
     console.error('Error fetching community data:', err)
-    error.value = err instanceof Error ? err.message : 'Failed to load community data'
+    error.value = messageFromError(err, 'Failed to load community data')
   }
   finally {
     loading.value = false

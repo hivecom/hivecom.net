@@ -4,6 +4,7 @@
 import type { MaybeRefOrGetter, Ref } from 'vue'
 import type { Database } from '@/types/database.types'
 import { ref, toValue, watch } from 'vue'
+import { messageFromError } from '@/lib/utils/common'
 
 export interface CacheEntry<T = unknown> {
   data: T
@@ -672,14 +673,7 @@ export function useCachedFetch<T = unknown>(
         return { data: result, error: null }
       })
       .catch((err: unknown) => {
-        // PostgrestError is a plain object, not an Error subclass, so check for
-        // a message property too.
-        const message
-          = err instanceof Error
-            ? err.message
-            : (err !== null && typeof err === 'object' && 'message' in err && typeof (err as Record<string, unknown>).message === 'string')
-                ? (err as Record<string, unknown>).message as string
-                : 'Failed to fetch data'
+        const message = messageFromError(err, 'Failed to fetch data')
         error.value = message
         data.value = null
         return { data: null, error: message }

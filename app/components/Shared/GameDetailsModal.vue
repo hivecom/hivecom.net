@@ -20,6 +20,7 @@ import { useDataSteamPresences } from '@/composables/useDataSteamPresences'
 import { useExternalLinkGuard } from '@/composables/useExternalLinkGuard'
 import { usePermissions } from '@/composables/usePermissions'
 import { useBreakpoint } from '@/lib/mediaQuery'
+import { messageFromError } from '@/lib/utils/common'
 import { fullDate, fullMonth } from '@/lib/utils/date'
 import { metricsMaxPlayers, metricsPlayerCount } from '@/types/metrics'
 
@@ -319,7 +320,7 @@ async function loadGameDetails(gameId: number) {
   }
   catch (err) {
     if (currentFetchToken === fetchToken) {
-      error.value = err instanceof Error ? err.message : 'Unable to load game details.'
+      error.value = messageFromError(err, 'Unable to load game details.')
       currentDetails.value = null
     }
   }

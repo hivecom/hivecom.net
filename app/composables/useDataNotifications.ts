@@ -9,6 +9,7 @@ import { useDataUserSettings } from '@/composables/useDataUserSettings'
 import { usePageVisibility } from '@/composables/usePageVisibility'
 import { useMobileViewport } from '@/lib/mediaQuery'
 import { playNotificationSound } from '@/lib/notificationSound'
+import { messageFromError } from '@/lib/utils/common'
 
 const BACKGROUND_POLL_INTERVAL_MS = 5 * 60 * 1000
 
@@ -322,7 +323,7 @@ export function useDataNotifications() {
       }
     }
     catch (err) {
-      error.value = err instanceof Error ? err.message : 'Failed to load notifications'
+      error.value = messageFromError(err, 'Failed to load notifications')
     }
     finally {
       loading.value = false
@@ -372,7 +373,7 @@ export function useDataNotifications() {
     }
     catch (err) {
       console.error('Failed to update friend request', err)
-      error.value = err instanceof Error ? err.message : 'Failed to update friend request'
+      error.value = messageFromError(err, 'Failed to update friend request')
     }
     finally {
       setInviteLoading(requestUserId, false)

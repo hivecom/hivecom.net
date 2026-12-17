@@ -2,7 +2,7 @@
 import type { Ref } from 'vue'
 import type { MetricsHistoryEntry } from '@/composables/useDataMetrics'
 import type { Tables } from '@/types/database.overrides'
-import { Alert, Button, defineTable, DropdownItem, Flex, paginate, Pagination, Table } from '@dolanske/vui'
+import { Alert, Button, defineTable, DropdownItem, Flex, paginate, Pagination, pushToast, Table } from '@dolanske/vui'
 import { computed, inject, onBeforeMount, onMounted, ref, watch } from 'vue'
 
 import AdminActions from '@/components/Admin/Shared/AdminActions.vue'
@@ -21,7 +21,7 @@ import { useDataMetrics } from '@/composables/useDataMetrics'
 import { useUserId } from '@/composables/useUserId'
 import { useBreakpoint } from '@/lib/mediaQuery'
 import { moveGameAssets } from '@/lib/storage'
-import { getRouteQueryString } from '@/lib/utils/common'
+import { getRouteQueryString, messageFromError } from '@/lib/utils/common'
 import GameDetails from './GameDetails.vue'
 import GameFilters from './GameFilters.vue'
 import GameForm from './GameForm.vue'
@@ -86,6 +86,8 @@ const selectedGame = ref<Tables<'games'> | null>(null)
 const showGameDetails = ref(false)
 const showGameForm = ref(false)
 const isEditMode = ref(false)
+const saveLoading = ref(false)
+const deleteLoading = ref(false)
 const showBulkDeleteConfirm = ref(false)
 
 const focusedGameId = computed(() => {
@@ -149,7 +151,7 @@ async function fetchGames() {
     totalCount.value = rows[0]?.total_count ?? 0
   }
   catch (err) {
-    errorMessage.value = err instanceof Error ? err.message : 'Failed to load games'
+    errorMessage.value = messageFromError(err, 'Failed to load games')
   }
   finally {
     initialLoad.value = false
@@ -216,6 +218,8 @@ function handleEditFromDetails(game: Tables<'games'>) {
 // ─── Actions ──────────────────────────────────────────────────────────────────
 
 async function handleGameSave(gameData: Partial<Tables<'games'>>) {
+  saveLoading.value = true
+
   try {
     const normalizedData = { ...gameData }
     if (normalizedData.shorthand !== undefined) {
@@ -245,8 +249,12 @@ async function handleGameSave(gameData: Partial<Tables<'games'>>) {
       // orphaned under the old one.
       if (previousShorthand && normalizedData.shorthand && normalizedData.shorthand !== previousShorthand) {
         const moveResult = await moveGameAssets(supabase, previousShorthand, normalizedData.shorthand)
-        if (!moveResult.success)
-          errorMessage.value = `Game saved, but moving its assets failed: ${moveResult.error ?? 'unknown error'}`
+        if (!moveResult.success) {
+          // The save went through, so this is a warning and must not replace the table.
+          pushToast('Game saved, but moving its assets failed', {
+            description: moveResult.error ?? 'Unknown error',
+          })
+        }
         clearGameAssets(selectedGame.value.id, previousShorthand, normalizedData.shorthand)
       }
     }
@@ -268,13 +276,22 @@ async function handleGameSave(gameData: Partial<Tables<'games'>>) {
     await fetchGames()
   }
   catch (err: unknown) {
-    errorMessage.value = err instanceof Error ? err.message : 'An error occurred while saving the game'
+    // A toast keeps the form open with the edits in it. errorMessage is for
+    // load failures: it replaces the whole table, form included.
+    pushToast('Failed to save game', {
+      description: messageFromError(err, 'Please try again.'),
+    })
+  }
+  finally {
+    saveLoading.value = false
   }
 }
 
 async function handleGamesDelete(gameIds: number[]) {
   if (gameIds.length === 0)
     return
+
+  deleteLoading.value = true
 
   try {
     const { error } = await supabase
@@ -289,7 +306,12 @@ async function handleGamesDelete(gameIds: number[]) {
     await fetchGames()
   }
   catch (err: unknown) {
-    errorMessage.value = err instanceof Error ? err.message : 'An error occurred while deleting the game'
+    pushToast(gameIds.length === 1 ? 'Failed to delete game' : 'Failed to delete games', {
+      description: messageFromError(err, 'Please try again.'),
+    })
+  }
+  finally {
+    deleteLoading.value = false
   }
 }
 
@@ -580,6 +602,8 @@ onBeforeMount(async () => {
     v-model:is-open="showGameForm"
     :game="selectedGame"
     :is-edit-mode="isEditMode"
+    :save-loading="saveLoading"
+    :delete-loading="deleteLoading"
     @save="handleGameSave"
     @delete="(id: number) => handleGamesDelete([id])"
   />

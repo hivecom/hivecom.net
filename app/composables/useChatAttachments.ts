@@ -4,6 +4,7 @@ import { useDepot } from '@/composables/useDepot'
 import { useSharingRulesGate } from '@/composables/useSharingRulesGate'
 import { useUserId } from '@/composables/useUserId'
 import { forgetPendingMedia, listPendingMedia, rememberPendingMedia } from '@/lib/pendingMedia'
+import { messageFromError } from '@/lib/utils/common'
 
 export type ChatAttachmentStatus = 'pending' | 'uploading' | 'done' | 'error'
 
@@ -202,7 +203,7 @@ export function useChatAttachments() {
         catch (error) {
           att.status = 'error'
           pushToast('Upload failed', {
-            description: error instanceof Error ? error.message : `Could not upload ${att.file.name}.`,
+            description: messageFromError(error, `Could not upload ${att.file.name}.`),
           })
           return null
         }

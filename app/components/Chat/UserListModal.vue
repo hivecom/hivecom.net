@@ -156,7 +156,6 @@ function devoiceUser(name: string) {
         </Flex>
         <Input
           v-model="search"
-          size="s"
           placeholder="Filter users..."
           class="user-list-modal__search"
         />

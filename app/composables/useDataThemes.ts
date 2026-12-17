@@ -1,6 +1,7 @@
 import type { Database } from '@/types/database.types'
 import { ref } from 'vue'
 import { CACHE_NAMESPACES } from '@/lib/cache/namespaces'
+import { messageFromError } from '@/lib/utils/common'
 import { useCache } from './useCache'
 
 const CACHE_KEY = 'themes:all'
@@ -63,7 +64,7 @@ export function useDataThemes() {
       cache.set(CACHE_KEY, result, CACHE_TTL)
     }
     catch (err) {
-      error.value = err instanceof Error ? err.message : 'Failed to fetch themes'
+      error.value = messageFromError(err, 'Failed to fetch themes')
     }
     finally {
       loading.value = false

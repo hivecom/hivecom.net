@@ -8,6 +8,7 @@ import ConfirmModal from '@/components/Shared/ConfirmModal.vue'
 import { invalidateProjectsCache } from '@/composables/useDataProjects'
 import { usePermissions } from '@/composables/usePermissions'
 import { emptyProjectForm, projectFormFromRow, projectFormPayload, validateProjectForm } from '@/lib/projects'
+import { messageFromError } from '@/lib/utils/common'
 
 const props = defineProps<{
   project: Tables<'projects'>
@@ -82,7 +83,7 @@ async function handleSubmit() {
     emit('saved')
   }
   catch (err) {
-    saveError.value = err instanceof Error ? err.message : 'Failed to update project. Please try again.'
+    saveError.value = messageFromError(err, 'Failed to update project. Please try again.')
   }
   finally {
     saveLoading.value = false
@@ -107,7 +108,7 @@ async function handleDelete() {
     emit('deleted')
   }
   catch (err) {
-    saveError.value = err instanceof Error ? err.message : 'Failed to delete project. Please try again.'
+    saveError.value = messageFromError(err, 'Failed to delete project. Please try again.')
     showDeleteConfirm.value = false
   }
   finally {

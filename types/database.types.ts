@@ -2493,7 +2493,7 @@ export type Database = {
       theme_usage: {
         Row: {
           theme_id: string | null
-          user_count: number | null
+          user_count: number
         }
         ComputedFields: never
         Relationships: [
@@ -2568,6 +2568,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      fork_event: {
+        Args: { p_event_id: number; p_new_event: Json; p_until: string }
+        Returns: number
+      }
       generate_username: { Args: Record<PropertyKey, never>; Returns: string }
       get_admin_complaints_paginated: {
         Args: {
@@ -2593,102 +2597,54 @@ export type Database = {
           total_count: number
         }[]
       }
-      get_admin_discussions_paginated:
-        | {
-            Args: {
-              p_author_id?: string
-              p_context?: string[]
-              p_limit?: number
-              p_offset?: number
-              p_search?: string
-              p_sort_col?: string
-              p_sort_dir?: string
-              p_status?: string[]
-            }
-            Returns: {
-              accepted_reply_id: string
-              created_at: string
-              created_by: string
-              created_by_username: string
-              description: string
-              discussion_topic_id: string
-              discussion_topic_name: string
-              event_id: number
-              event_title: string
-              gameserver_id: number
-              gameserver_name: string
-              id: string
-              is_archived: boolean
-              is_draft: boolean
-              is_locked: boolean
-              is_nsfw: boolean
-              is_sticky: boolean
-              last_reply_at: string
-              last_reply_by: string
-              modified_at: string
-              modified_by: string
-              profile_id: string
-              profile_username: string
-              project_id: number
-              project_title: string
-              referendum_id: number
-              referendum_title: string
-              reply_count: number
-              slug: string
-              theme_id: string
-              theme_name: string
-              title: string
-              total_count: number
-              view_count: number
-            }[]
-          }
-        | {
-            Args: {
-              p_context?: string[]
-              p_limit?: number
-              p_offset?: number
-              p_search?: string
-              p_sort_col?: string
-              p_sort_dir?: string
-              p_status?: string[]
-            }
-            Returns: {
-              accepted_reply_id: string
-              created_at: string
-              created_by: string
-              created_by_username: string
-              description: string
-              discussion_topic_id: string
-              discussion_topic_name: string
-              event_id: number
-              event_title: string
-              gameserver_id: number
-              gameserver_name: string
-              id: string
-              is_archived: boolean
-              is_draft: boolean
-              is_locked: boolean
-              is_nsfw: boolean
-              is_sticky: boolean
-              last_reply_at: string
-              last_reply_by: string
-              modified_at: string
-              modified_by: string
-              profile_id: string
-              profile_username: string
-              project_id: number
-              project_title: string
-              referendum_id: number
-              referendum_title: string
-              reply_count: number
-              slug: string
-              theme_id: string
-              theme_name: string
-              title: string
-              total_count: number
-              view_count: number
-            }[]
-          }
+      get_admin_discussions_paginated: {
+        Args: {
+          p_author_id?: string
+          p_context?: string[]
+          p_limit?: number
+          p_offset?: number
+          p_search?: string
+          p_sort_col?: string
+          p_sort_dir?: string
+          p_status?: string[]
+        }
+        Returns: {
+          accepted_reply_id: string
+          created_at: string
+          created_by: string
+          created_by_username: string
+          description: string
+          discussion_topic_id: string
+          discussion_topic_name: string
+          event_id: number
+          event_title: string
+          gameserver_id: number
+          gameserver_name: string
+          id: string
+          is_archived: boolean
+          is_draft: boolean
+          is_locked: boolean
+          is_nsfw: boolean
+          is_sticky: boolean
+          last_reply_at: string
+          last_reply_by: string
+          modified_at: string
+          modified_by: string
+          profile_id: string
+          profile_username: string
+          project_id: number
+          project_title: string
+          referendum_id: number
+          referendum_title: string
+          reply_count: number
+          slug: string
+          theme_id: string
+          theme_name: string
+          title: string
+          total_count: number
+          view_count: number
+        }[]
+      }
       get_admin_events_paginated: {
         Args: {
           p_game_ids?: number[]
@@ -2979,32 +2935,19 @@ export type Database = {
           descendant_count: number
         }[]
       }
-      get_discussion_reply_nearest_to_date:
-        | {
-            Args: {
-              p_ascending?: boolean
-              p_discussion_id: string
-              p_hash?: string
-              p_root_only?: boolean
-              p_target_time: string
-            }
-            Returns: {
-              id: string
-            }[]
-          }
-        | {
-            Args: {
-              p_ascending?: boolean
-              p_discussion_id: string
-              p_find_first?: boolean
-              p_hash?: string
-              p_root_only?: boolean
-              p_target_time: string
-            }
-            Returns: {
-              id: string
-            }[]
-          }
+      get_discussion_reply_nearest_to_date: {
+        Args: {
+          p_ascending?: boolean
+          p_discussion_id: string
+          p_find_first?: boolean
+          p_hash?: string
+          p_root_only?: boolean
+          p_target_time: string
+        }
+        Returns: {
+          id: string
+        }[]
+      }
       get_discussion_reply_page_cursor: {
         Args: {
           p_ascending?: boolean
@@ -3036,22 +2979,28 @@ export type Database = {
         Args: { p_occurrence_id: number; p_user_id: string }
         Returns: Database["public"]["Enums"]["events_rsvp_status"]
       }
-      get_effective_rsvps_for_occurrence:
-        | {
-            Args: { p_event_id: number }
-            Returns: {
-              rsvp: Database["public"]["Enums"]["events_rsvp_status"]
-              user_id: string
-            }[]
-          }
-        | {
-            Args: { p_event_id: number; p_occurrence_date?: string }
-            Returns: {
-              rsvp: Database["public"]["Enums"]["events_rsvp_status"]
-              scope: Database["public"]["Enums"]["events_rsvp_scope"]
-              user_id: string
-            }[]
-          }
+      get_effective_rsvps_for_occurrence: {
+        Args: { p_event_id: number; p_occurrence_date?: string }
+        Returns: {
+          rsvp: Database["public"]["Enums"]["events_rsvp_status"]
+          scope: Database["public"]["Enums"]["events_rsvp_scope"]
+          user_id: string
+        }[]
+      }
+      get_event_going_count_for_occurrence: {
+        Args: { p_event_id: number; p_occurrence_date?: string }
+        Returns: number
+      }
+      get_event_rsvp_counts: {
+        Args: { p_event_ids: number[] }
+        Returns: {
+          attendees: number
+          event_id: number
+          no: number
+          tentative: number
+          yes: number
+        }[]
+      }
       get_flagged_email_profiles: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -3236,50 +3185,28 @@ export type Database = {
       is_owner: { Args: { record_user_id: string }; Returns: boolean }
       is_profile_owner: { Args: { profile_id: string }; Returns: boolean }
       is_valid_hex_color: { Args: { value: string }; Returns: boolean }
-      list_storage_objects:
-        | {
-            Args: {
-              p_bucket_id: string
-              p_limit?: number
-              p_offset?: number
-              p_prefix?: string
-              p_sort_col?: string
-              p_sort_order?: string
-            }
-            Returns: {
-              bucket_id: string
-              created_at: string
-              id: string
-              last_accessed_at: string
-              mimetype: string
-              name: string
-              size: number
-              total_count: number
-              updated_at: string
-            }[]
-          }
-        | {
-            Args: {
-              p_bucket_id: string
-              p_limit?: number
-              p_offset?: number
-              p_prefix?: string
-              p_search?: string
-              p_sort_col?: string
-              p_sort_order?: string
-            }
-            Returns: {
-              bucket_id: string
-              created_at: string
-              id: string
-              last_accessed_at: string
-              mimetype: string
-              name: string
-              size: number
-              total_count: number
-              updated_at: string
-            }[]
-          }
+      list_storage_objects: {
+        Args: {
+          p_bucket_id: string
+          p_limit?: number
+          p_offset?: number
+          p_prefix?: string
+          p_search?: string
+          p_sort_col?: string
+          p_sort_order?: string
+        }
+        Returns: {
+          bucket_id: string
+          created_at: string
+          id: string
+          last_accessed_at: string
+          mimetype: string
+          name: string
+          size: number
+          total_count: number
+          updated_at: string
+        }[]
+      }
       metrics_gameserver_player_count: {
         Args: { p_detail: Json }
         Returns: number
@@ -3324,36 +3251,24 @@ export type Database = {
         Args: { p_profile_id: string }
         Returns: undefined
       }
-      search_global:
-        | {
-            Args: { p_limit?: number; p_query: string; p_types?: string[] }
-            Returns: {
-              id: string
-              result_type: string
-              score: number
-              subtitle: string
-              title: string
-              url: string
-            }[]
-          }
-        | {
-            Args: {
-              p_limit?: number
-              p_query: string
-              p_show_archived?: boolean
-              p_types?: string[]
-            }
-            Returns: {
-              id: string
-              is_archived: boolean
-              result_type: string
-              score: number
-              subtitle: string
-              title: string
-              topic_id: string
-              url: string
-            }[]
-          }
+      search_global: {
+        Args: {
+          p_limit?: number
+          p_query: string
+          p_show_archived?: boolean
+          p_types?: string[]
+        }
+        Returns: {
+          id: string
+          is_archived: boolean
+          result_type: string
+          score: number
+          subtitle: string
+          title: string
+          topic_id: string
+          url: string
+        }[]
+      }
       search_profiles: {
         Args: { search_term: string }
         Returns: {

@@ -5,6 +5,7 @@ import { createTwoFilesPatch } from 'diff'
 import { html as diff2html } from 'diff2html'
 import { stringify } from 'minimark/stringify'
 import { ref, watch } from 'vue'
+import { messageFromError } from '@/lib/utils/common'
 
 const props = defineProps<{
   fromPath: string
@@ -94,7 +95,7 @@ async function generateDiff() {
     diffHtml.value = html
   }
   catch (e) {
-    error.value = e instanceof Error ? e.message : 'Failed to generate diff.'
+    error.value = messageFromError(e, 'Failed to generate diff.')
   }
   finally {
     loading.value = false

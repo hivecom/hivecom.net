@@ -2,6 +2,7 @@ import type { Database } from '@/types/database.types'
 import { ref } from 'vue'
 import { useCache } from '@/composables/useCache'
 import { CACHE_NAMESPACES } from '@/lib/cache/namespaces'
+import { messageFromError } from '@/lib/utils/common'
 
 const CACHE_KEY = 'supporters:ids'
 const CACHE_TTL = 5 * 60 * 1000
@@ -52,7 +53,7 @@ export function useDataSupporters() {
       cache.set(CACHE_KEY, ids, CACHE_TTL)
     }
     catch (err) {
-      error.value = err instanceof Error ? err.message : 'Failed to load supporters'
+      error.value = messageFromError(err, 'Failed to load supporters')
     }
     finally {
       loading.value = false

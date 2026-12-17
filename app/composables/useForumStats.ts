@@ -1,6 +1,7 @@
 import type { Database } from '@/types/database.types'
 import { ref } from 'vue'
 import { useCache } from '@/composables/useCache'
+import { messageFromError } from '@/lib/utils/common'
 
 const FORUM_STATS_CACHE_KEY = 'forum:stats'
 const FORUM_STATS_TTL = 10 * 60 * 1000
@@ -134,7 +135,7 @@ export function useForumStats() {
       cache.set(FORUM_STATS_CACHE_KEY, result, FORUM_STATS_TTL)
     }
     catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to fetch forum statistics'
+      const message = messageFromError(err, 'Failed to fetch forum statistics')
       error.value = message
     }
     finally {

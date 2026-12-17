@@ -30,7 +30,7 @@ useHead(() => ({
     if (titleChunk)
       return titleChunk === site.name || titleChunk.includes(`| ${site.name}`) ? titleChunk : `${titleChunk} | ${site.name}`
 
-    return site.name
+    return site.name ?? null
   },
   htmlAttrs: {
     lang: 'en',

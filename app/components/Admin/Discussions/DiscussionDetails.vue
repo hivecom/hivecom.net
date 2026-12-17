@@ -17,6 +17,7 @@ import { useDataForumTopics } from '@/composables/useDataForumTopics'
 import { useDiscussionCache } from '@/composables/useDiscussionCache'
 import { useBreakpoint } from '@/lib/mediaQuery'
 import { FORUMS_BUCKET_ID, listStorageObjectsFlat, normalizePrefix } from '@/lib/storageAssets'
+import { messageFromError } from '@/lib/utils/common'
 
 type DiscussionRecord = Tables<'discussions'>
 
@@ -137,7 +138,7 @@ async function fetchDiscussionAssets() {
     assetsTotalCount.value = totalCount
   }
   catch (e: unknown) {
-    assetsError.value = e instanceof Error ? e.message : 'Unable to load assets'
+    assetsError.value = messageFromError(e, 'Unable to load assets')
   }
   finally {
     assetsLoading.value = false
@@ -381,7 +382,7 @@ async function reassignToTopic(topicId: string) {
   }
   catch (error) {
     pushToast('Failed to reassign discussion', {
-      description: error instanceof Error ? error.message : 'Unknown error',
+      description: messageFromError(error, 'Unknown error'),
     })
   }
   finally {

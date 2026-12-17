@@ -13,6 +13,7 @@ import ConfirmModal from '@/components/Shared/ConfirmModal.vue'
 import { validateImageFile } from '@/lib/storage'
 import { USERS_BUCKET_ID } from '@/lib/storageAssets'
 import { getCssVarAsHex } from '@/lib/theme'
+import { messageFromError } from '@/lib/utils/common'
 import BannerEditorBackground from './BannerEditorBackground.vue'
 import BannerEditorImagePanel from './BannerEditorImagePanel.vue'
 import BannerEditorLayersPanel from './BannerEditorLayersPanel.vue'
@@ -1444,7 +1445,7 @@ async function saveBanner() {
     emit('close')
   }
   catch (err) {
-    saveError.value = err instanceof Error ? err.message : 'Unknown error occurred'
+    saveError.value = messageFromError(err, 'Unknown error occurred')
   }
   finally {
     saving.value = false
@@ -1493,7 +1494,7 @@ async function deleteBanner() {
     emit('close')
   }
   catch (err) {
-    saveError.value = err instanceof Error ? err.message : 'Unknown error occurred'
+    saveError.value = messageFromError(err, 'Unknown error occurred')
   }
   finally {
     saving.value = false

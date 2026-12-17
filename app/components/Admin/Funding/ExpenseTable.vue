@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Tables } from '@/types/database.overrides'
-import { Alert, Badge, Button, defineTable, DropdownItem, Flex, Pagination, Table } from '@dolanske/vui'
+import { Alert, Badge, Button, defineTable, DropdownItem, Flex, Pagination, pushToast, Table } from '@dolanske/vui'
 import { watch } from 'vue'
 import AdminActions from '@/components/Admin/Shared/AdminActions.vue'
 import TableSkeleton from '@/components/Admin/Shared/TableSkeleton.vue'
@@ -10,6 +10,7 @@ import SelectedRowsActions from '@/components/Shared/SelectedRowsActions.vue'
 import TableContainer from '@/components/Shared/TableContainer.vue'
 import { useAdminCrudTable } from '@/composables/useAdminCrudTable'
 import { useBreakpoint } from '@/lib/mediaQuery'
+import { messageFromError } from '@/lib/utils/common'
 import { formatCurrency } from '@/lib/utils/currency'
 import { fullDate } from '@/lib/utils/date'
 import { calculateDurationBetweenDates } from '@/lib/utils/duration'
@@ -37,6 +38,8 @@ const supabase = useSupabaseClient()
 const userId = useUserId()
 const isBelowMedium = useBreakpoint('<m')
 const showBulkDeleteConfirm = ref(false)
+const saveLoading = ref(false)
+const deleteLoading = ref(false)
 
 const {
   items: _expenses,
@@ -97,6 +100,8 @@ watch(adminTablePerPage, (perPage) => {
 setSort('Started', 'desc')
 
 async function handleExpenseSave(expenseData: Partial<Expense>) {
+  saveLoading.value = true
+
   try {
     if (isEditMode.value && selectedExpense.value) {
       const { error } = await supabase
@@ -127,13 +132,22 @@ async function handleExpenseSave(expenseData: Partial<Expense>) {
     await fetchExpenses()
   }
   catch (err: unknown) {
-    errorMessage.value = err instanceof Error ? err.message : 'An error occurred while saving the expense'
+    // A toast keeps the form open with the edits in it. errorMessage is for
+    // load failures: it replaces the whole table, form included.
+    pushToast('Failed to save expense', {
+      description: messageFromError(err, 'Please try again.'),
+    })
+  }
+  finally {
+    saveLoading.value = false
   }
 }
 
 async function handleExpensesDelete(expenseIds: number[]) {
   if (expenseIds.length === 0)
     return
+
+  deleteLoading.value = true
 
   try {
     const { error } = await supabase
@@ -147,7 +161,12 @@ async function handleExpensesDelete(expenseIds: number[]) {
     await fetchExpenses()
   }
   catch (err: unknown) {
-    errorMessage.value = err instanceof Error ? err.message : 'An error occurred while deleting the expense'
+    pushToast(expenseIds.length === 1 ? 'Failed to delete expense' : 'Failed to delete expenses', {
+      description: messageFromError(err, 'Please try again.'),
+    })
+  }
+  finally {
+    deleteLoading.value = false
   }
 }
 
@@ -295,6 +314,8 @@ async function handleBulkDelete() {
       v-model:is-open="showExpenseForm"
       :expense="selectedExpense"
       :is-edit-mode="isEditMode"
+      :save-loading="saveLoading"
+      :delete-loading="deleteLoading"
       @save="handleExpenseSave"
       @delete="(id: number) => handleExpensesDelete([id])"
     />

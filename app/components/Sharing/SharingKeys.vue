@@ -4,6 +4,7 @@ import { Alert, Badge, Button, CopyClipboard, Divider, Flex, Input, Modal, pushT
 import { onMounted, ref } from 'vue'
 import MarkdownRenderer from '@/components/Shared/MarkdownRenderer.vue'
 import { useDepot } from '@/composables/useDepot'
+import { messageFromError } from '@/lib/utils/common'
 
 // API keys for Orbit Depot, the storage gateway. A key lets CLI / ShareX
 // clients upload as this user. Minting and revoking both require the Supabase
@@ -48,7 +49,7 @@ Files cap at 100MB. Uploads are rate limited (10 per minute on the one-shot path
 `
 
 function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : 'Unknown error'
+  return messageFromError(error, 'Unknown error')
 }
 
 function formatDate(value?: string | null): string {

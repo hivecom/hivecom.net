@@ -46,8 +46,8 @@ const toDate = defineModel<string>('toDate', { default: '' })
         />
       </template>
       <template v-else>
-        <Input v-model="fromDate" type="date" size="s" label="From date" />
-        <Input v-model="toDate" type="date" size="s" label="To date (optional)" />
+        <Input v-model="fromDate" type="date" label="From date" />
+        <Input v-model="toDate" type="date" label="To date (optional)" />
       </template>
       <Input
         v-model="logTail"
@@ -55,7 +55,6 @@ const toDate = defineModel<string>('toDate', { default: '' })
         type="number"
         :min="1"
         :max="10000"
-        size="s"
         class="tail-filter"
         placeholder="Tail lines"
       />

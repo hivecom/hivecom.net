@@ -10,6 +10,7 @@ import ConfirmModal from '@/components/Shared/ConfirmModal.vue'
 import { useEmailAdmin } from '@/composables/useEmailAdmin'
 import { useBreakpoint } from '@/lib/mediaQuery'
 
+import { messageFromError } from '@/lib/utils/common'
 // The email shell lives next to the hand-crafted auth templates in supabase/
 // so the edge function and this preview render from the same source.
 import { renderBroadcastEmail } from '../../../../supabase/email/broadcast'
@@ -186,7 +187,7 @@ async function send(mode: BroadcastMode) {
     emit('sent')
   }
   catch (error: unknown) {
-    errorMessage.value = error instanceof Error ? error.message : 'Unable to send the broadcast'
+    errorMessage.value = messageFromError(error, 'Unable to send the broadcast')
     pushToast(mode === 'test' ? 'Could not send the test' : 'Could not send the broadcast', {
       description: errorMessage.value,
     })

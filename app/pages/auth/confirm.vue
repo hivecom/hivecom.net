@@ -6,7 +6,7 @@ import ErrorAlert from '@/components/Shared/ErrorAlert.vue'
 import MetaballContainer from '@/components/Shared/MetaballContainer.vue'
 import { useCache } from '@/composables/useCache'
 import { useBreakpoint } from '@/lib/mediaQuery'
-import { normalizeInternalRedirect } from '@/lib/utils/common'
+import { messageFromError, normalizeInternalRedirect } from '@/lib/utils/common'
 
 const WHITESPACE_RE = /\s+/g
 const NON_WORD_RE = /\W+/g
@@ -302,7 +302,7 @@ async function updateUsernameValue(newUsername: string): Promise<UpdateUsernameR
     return { success: true }
   }
   catch (err) {
-    const message = err instanceof Error ? err.message : 'Failed to update username'
+    const message = messageFromError(err, 'Failed to update username')
     return { success: false, message }
   }
 }
@@ -459,7 +459,7 @@ async function resendConfirmationLink() {
     resendSent.value = true
   }
   catch (err) {
-    resendError.value = err instanceof Error ? err.message : 'Unable to send a new link. Please try again.'
+    resendError.value = messageFromError(err, 'Unable to send a new link. Please try again.')
   }
   finally {
     resendLoading.value = false
@@ -533,7 +533,7 @@ async function handleEmailConfirmation() {
     }
   }
   catch (err) {
-    error.value = err instanceof Error ? err.message : 'An unknown error occurred during authentication'
+    error.value = messageFromError(err, 'An unknown error occurred during authentication')
     console.error('Authentication error:', err)
     loading.value = false
   }
@@ -625,7 +625,7 @@ async function checkUsernameStatus() {
   }
   catch (err) {
     console.error('Error checking username status:', err)
-    error.value = err instanceof Error ? err.message : 'Failed to check profile status'
+    error.value = messageFromError(err, 'Failed to check profile status')
   }
   finally {
     loading.value = false

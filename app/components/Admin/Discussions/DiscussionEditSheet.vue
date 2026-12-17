@@ -6,6 +6,7 @@ import ConfirmModal from '@/components/Shared/ConfirmModal.vue'
 import Metadata from '@/components/Shared/Metadata.vue'
 import { useDiscussionCache } from '@/composables/useDiscussionCache'
 import { FORUMS_BUCKET_ID } from '@/lib/storageAssets'
+import { messageFromError } from '@/lib/utils/common'
 import { slugify } from '@/lib/utils/formatting'
 
 const props = defineProps<{
@@ -127,7 +128,7 @@ async function handleSave() {
   }
   catch (error) {
     pushToast('Failed to save discussion', {
-      description: error instanceof Error ? error.message : 'Unknown error',
+      description: messageFromError(error, 'Unknown error'),
     })
   }
   finally {
@@ -158,7 +159,7 @@ async function handleDelete() {
   }
   catch (error) {
     pushToast('Failed to delete discussion', {
-      description: error instanceof Error ? error.message : 'Unknown error',
+      description: messageFromError(error, 'Unknown error'),
     })
   }
   finally {

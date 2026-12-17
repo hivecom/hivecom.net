@@ -4,6 +4,7 @@ import ErrorAlert from '@/components/Shared/ErrorAlert.vue'
 import MetaballContainer from '@/components/Shared/MetaballContainer.vue'
 import { useBreakpoint } from '@/lib/mediaQuery'
 
+import { messageFromError } from '@/lib/utils/common'
 import '@/assets/elements/auth.scss'
 
 interface OAuthClientDetails {
@@ -111,8 +112,7 @@ async function loadAuthorizationDetails() {
     details.value = data as AuthorizationDetails
   }
   catch (error) {
-    const msg = error instanceof Error ? error.message : (typeof error === 'object' && error !== null && 'message' in error ? String((error as Record<string, unknown>).message) : '')
-    errorMessage.value = msg || 'Unable to load authorization details.'
+    errorMessage.value = messageFromError(error, 'Unable to load authorization details.')
     details.value = null
   }
   finally {
@@ -164,7 +164,7 @@ async function decide(decision: 'approve' | 'deny') {
     await navigateTo(redirectTo, { external: true })
   }
   catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : 'Unable to complete OAuth decision.'
+    errorMessage.value = messageFromError(error, 'Unable to complete OAuth decision.')
   }
   finally {
     submitting.value = null

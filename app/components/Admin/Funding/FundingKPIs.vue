@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 
 import { useDataMonthlyFunding } from '@/composables/useDataMonthlyFunding'
+import { messageFromError } from '@/lib/utils/common'
 import { formatCurrency } from '@/lib/utils/currency'
 import KPICard from '../KPICard.vue'
 import KPIContainer from '../KPIContainer.vue'
@@ -45,7 +46,7 @@ async function fetchFundingMetrics() {
     }
   }
   catch (error: unknown) {
-    errorMessage.value = error instanceof Error ? error.message : 'Failed to fetch funding metrics'
+    errorMessage.value = messageFromError(error, 'Failed to fetch funding metrics')
   }
   finally {
     loading.value = false

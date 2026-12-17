@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import type { FormState } from '@/components/Events/EventFormFields.vue'
 import type { Tables } from '@/types/database.overrides'
-import { Button, Flex, Modal, Tooltip } from '@dolanske/vui'
+import { Button, Flex, Modal, pushToast, Tooltip } from '@dolanske/vui'
 import { computed, ref, watch } from 'vue'
 import EventFormFields from '@/components/Events/EventFormFields.vue'
 import ConfirmModal from '@/components/Shared/ConfirmModal.vue'
 import { useEffectiveRole } from '@/composables/useEffectiveRole'
-import { rsvpEventOrganizer } from '@/lib/events'
+import { forkEventSeries, rsvpEventOrganizer } from '@/lib/events'
 import { STATIC_BUCKET_ID } from '@/lib/storageAssets'
+import { messageFromError } from '@/lib/utils/common'
 import { expandRecurringEvent } from '@/lib/utils/rrule'
 
 const props = defineProps<{
@@ -44,10 +45,7 @@ const eventForm = ref<FormState>({
 const isOfficial = ref(false)
 
 const saveLoading = ref(false)
-const saveError = ref<string | null>(null)
-
 const deleteLoading = ref(false)
-const deleteError = ref<string | null>(null)
 const showDeleteConfirm = ref(false)
 const showForkConfirm = ref(false)
 
@@ -94,8 +92,6 @@ function populateForm(event: Tables<'events'>) {
 
   isOfficial.value = event.is_official ?? false
   loadedSnapshot = scheduleSnapshot()
-  saveError.value = null
-  deleteError.value = null
 }
 
 function resetForm() {
@@ -116,8 +112,6 @@ function resetForm() {
   }
   isOfficial.value = false
   loadedSnapshot = null
-  saveError.value = null
-  deleteError.value = null
   showDeleteConfirm.value = false
   showForkConfirm.value = false
 }
@@ -208,7 +202,6 @@ async function handleSubmit() {
 
 async function doSave() {
   saveLoading.value = true
-  saveError.value = null
 
   try {
     // Upload pending blob-placeholder media before reading the markdown, or blob: URLs
@@ -247,11 +240,9 @@ async function doSave() {
     emit('saved')
   }
   catch (err) {
-    saveError.value = err instanceof Error
-      ? err.message
-      : isEditMode.value
-        ? 'Failed to update event. Please try again.'
-        : 'Failed to create event. Please try again.'
+    pushToast(isEditMode.value ? 'Failed to update event' : 'Failed to create event', {
+      description: messageFromError(err, 'Please try again.'),
+    })
   }
   finally {
     saveLoading.value = false
@@ -263,7 +254,6 @@ async function doFork() {
     return
 
   saveLoading.value = true
-  saveError.value = null
 
   try {
     // Upload pending blob-placeholder media before reading the markdown, or blob: URLs
@@ -272,48 +262,19 @@ async function doFork() {
     if (uploaded === false)
       return
 
-    const now = new Date()
-    const payload = buildPayload()
-
-    const pastOccurrences = expandRecurringEvent(props.event, new Date(props.event.date), now)
-    const lastOccurrence = pastOccurrences[pastOccurrences.length - 1]
-    if (!lastOccurrence)
-      throw new Error('No past occurrences found to fork from')
-
-    // Cap old event's recurrence_rule with UNTIL
-    const pad = (n: number) => String(n).padStart(2, '0')
-    const lu = new Date(lastOccurrence.date)
-    const untilStr = `${lu.getUTCFullYear()}${pad(lu.getUTCMonth() + 1)}${pad(lu.getUTCDate())}T${pad(lu.getUTCHours())}${pad(lu.getUTCMinutes())}${pad(lu.getUTCSeconds())}Z`
-    const cappedRule = `${props.event.recurrence_rule};UNTIL=${untilStr}`
-
-    const { error: capError } = await supabase
-      .from('events')
-      .update({ recurrence_rule: cappedRule })
-      .eq('id', props.event.id)
-
-    if (capError)
-      throw capError
-
-    // The new series starts at the user's chosen date/time from the form, not the
-    // computed next occurrence of the old one.
-    const { data: forked, error: insertError } = await supabase.from('events').insert({
-      ...payload,
-      is_official: isPrivileged.value ? isOfficial.value : false,
-      created_by: userId.value,
-    }).select('id').single()
-
-    if (insertError)
-      throw insertError
-
-    // Same default as a fresh create: the organizer attends the new series
-    if (forked && userId.value)
-      await rsvpEventOrganizer(forked.id, userId.value, payload.recurrence_rule != null)
+    await forkEventSeries(
+      props.event,
+      { ...buildPayload(), is_official: isPrivileged.value ? isOfficial.value : false },
+      userId.value,
+    )
 
     open.value = false
     emit('saved')
   }
   catch (err) {
-    saveError.value = err instanceof Error ? err.message : 'Failed to fork event. Please try again.'
+    pushToast('Failed to create the new series', {
+      description: messageFromError(err, 'Please try again.'),
+    })
   }
   finally {
     saveLoading.value = false
@@ -325,7 +286,6 @@ async function handleDelete() {
     return
 
   deleteLoading.value = true
-  deleteError.value = null
 
   try {
     const { error } = await supabase
@@ -341,7 +301,9 @@ async function handleDelete() {
     await navigateTo('/events')
   }
   catch (err) {
-    deleteError.value = err instanceof Error ? err.message : 'Failed to delete event. Please try again.'
+    pushToast('Failed to delete event', {
+      description: messageFromError(err, 'Please try again.'),
+    })
     showDeleteConfirm.value = false
   }
   finally {
@@ -388,10 +350,6 @@ async function handleDelete() {
       :media-bucket-id="STATIC_BUCKET_ID"
       :validation="validation"
     />
-
-    <p v-if="saveError" class="text-xs text-color-red">
-      {{ saveError }}
-    </p>
 
     <template #footer>
       <Flex gap="xs" x-between expand>
@@ -448,10 +406,3 @@ async function handleDelete() {
     @confirm="doFork"
   />
 </template>
-
-<style lang="scss" scoped>
-.text-color-red {
-  color: var(--color-text-red);
-  padding-bottom: var(--space);
-}
-</style>

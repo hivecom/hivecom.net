@@ -63,7 +63,6 @@ const emit = defineEmits<{
         <Input
           v-else
           :model-value="fontFamilyCustom"
-          size="s"
           expand
           placeholder="e.g. Fira Code"
           spellcheck="false"

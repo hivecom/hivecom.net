@@ -6,6 +6,7 @@ import SharedErrorToast from '@/components/Shared/ErrorToast.vue'
 
 import { useBreakpoint } from '@/lib/mediaQuery'
 import { normalizeTeamSpeakIdentities } from '@/lib/teamspeak'
+import { messageFromError } from '@/lib/utils/common'
 
 const props = defineProps<{ profile: Tables<'profiles'> | null }>()
 const emit = defineEmits<{
@@ -79,7 +80,7 @@ async function disconnectPatreon() {
     emit('updated')
   }
   catch (error) {
-    const message = error instanceof Error ? error.message : 'Unable to disconnect Patreon.'
+    const message = messageFromError(error, 'Unable to disconnect Patreon.')
     showErrorToast(message)
   }
   finally {
@@ -124,7 +125,7 @@ async function disconnectDiscord() {
     emit('updated')
   }
   catch (error) {
-    const message = error instanceof Error ? error.message : 'Unable to disconnect Discord.'
+    const message = messageFromError(error, 'Unable to disconnect Discord.')
     showErrorToast(message)
   }
   finally {
@@ -156,7 +157,7 @@ async function disconnectLastfm() {
     emit('updated')
   }
   catch (error) {
-    const message = error instanceof Error ? error.message : 'Unable to disconnect Last.fm.'
+    const message = messageFromError(error, 'Unable to disconnect Last.fm.')
     showErrorToast(message)
   }
   finally {
@@ -188,7 +189,7 @@ async function disconnectSteam() {
     emit('updated')
   }
   catch (error) {
-    const message = error instanceof Error ? error.message : 'Unable to disconnect Steam.'
+    const message = messageFromError(error, 'Unable to disconnect Steam.')
     showErrorToast(message)
   }
   finally {
@@ -223,7 +224,7 @@ async function updateRichPresence(enabled = false) {
   }
   catch (error) {
     richPresenceEnabled.value = previousValue
-    const message = error instanceof Error ? error.message : 'Unable to update rich presence preference.'
+    const message = messageFromError(error, 'Unable to update rich presence preference.')
     showErrorToast(message)
   }
   finally {

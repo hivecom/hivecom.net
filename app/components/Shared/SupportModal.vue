@@ -5,6 +5,7 @@ import { ref, watch } from 'vue'
 import constants from '~~/constants.json'
 import { useIrcChat } from '@/composables/useIrcChat'
 import { useBreakpoint } from '@/lib/mediaQuery'
+import { messageFromError } from '@/lib/utils/common'
 import UserDisplay from './UserDisplay.vue'
 
 interface Props {
@@ -74,7 +75,7 @@ async function loadAdmins() {
   }
   catch (error) {
     console.error('Failed to load admins:', error)
-    adminsError.value = error instanceof Error ? error.message : 'Failed to load admins'
+    adminsError.value = messageFromError(error, 'Failed to load admins')
   }
   finally {
     adminsLoading.value = false

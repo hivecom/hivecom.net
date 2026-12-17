@@ -2,6 +2,7 @@ import type { Tables } from '@/types/database.overrides'
 import type { Database } from '@/types/database.types'
 import { computed, ref } from 'vue'
 import { CACHE_NAMESPACES } from '@/lib/cache/namespaces'
+import { messageFromError } from '@/lib/utils/common'
 import { useCache } from './useCache'
 
 const CACHE_KEY = 'expenses:all'
@@ -44,7 +45,7 @@ export function useDataExpenses() {
       cache.set(CACHE_KEY, result, CACHE_TTL)
     }
     catch (err) {
-      error.value = err instanceof Error ? err.message : 'Failed to fetch expenses'
+      error.value = messageFromError(err, 'Failed to fetch expenses')
     }
     finally {
       loading.value = false

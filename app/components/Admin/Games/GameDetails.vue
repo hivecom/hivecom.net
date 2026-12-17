@@ -11,6 +11,7 @@ import MarkdownRenderer from '@/components/Shared/MarkdownRenderer.vue'
 import Metadata from '@/components/Shared/Metadata.vue'
 import SteamLink from '@/components/Shared/SteamLink.vue'
 import { useExternalLinkGuard } from '@/composables/useExternalLinkGuard'
+import { messageFromError } from '@/lib/utils/common'
 
 const props = defineProps<{
   game: Tables<'games'> | null
@@ -137,7 +138,7 @@ watchEffect(async () => {
     gameservers.value = (data as GameServerWithContainer[]) || []
   }
   catch (error: unknown) {
-    gameserversError.value = error instanceof Error ? error.message : 'Failed to load gameservers'
+    gameserversError.value = messageFromError(error, 'Failed to load gameservers')
   }
   finally {
     gameserversLoading.value = false

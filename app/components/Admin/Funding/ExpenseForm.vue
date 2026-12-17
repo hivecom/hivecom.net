@@ -19,6 +19,9 @@ const props = defineProps<{
     url: string | null
   } | null
   isEditMode: boolean
+  // The table runs the save and delete, so it owns their loading state.
+  saveLoading?: boolean
+  deleteLoading?: boolean
 }>()
 
 const emit = defineEmits(['save', 'delete'])
@@ -35,7 +38,6 @@ const expenseForm = ref({
 })
 
 const showDeleteConfirm = ref(false)
-const saveLoading = ref(false)
 
 const validation = computed(() => {
   const hasValidEndDate = !expenseForm.value.ended_at
@@ -107,14 +109,8 @@ function handleSubmit() {
     url: expenseForm.value.url || null,
   }
 
-  saveLoading.value = true
   emit('save', expenseData)
 }
-
-watch(isOpen, (open) => {
-  if (!open)
-    saveLoading.value = false
-})
 
 function handleDelete() {
   if (!props.expense)
@@ -280,8 +276,8 @@ function confirmDelete() {
         <Button
           type="submit"
           variant="accent"
-          :disabled="!isValid || saveLoading"
-          :loading="saveLoading"
+          :disabled="!isValid || props.saveLoading"
+          :loading="props.saveLoading"
           @click.prevent="handleSubmit"
         >
           <template #start>
@@ -300,6 +296,7 @@ function confirmDelete() {
           <Button
             variant="danger"
             square
+            :loading="props.deleteLoading"
             @click.prevent="handleDelete"
           >
             <Icon name="ph:trash" />

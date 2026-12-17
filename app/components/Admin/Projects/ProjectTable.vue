@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { QueryData } from '@supabase/supabase-js'
 import type { TablesInsert, TablesUpdate } from '@/types/database.overrides'
-import { Alert, Badge, Button, defineTable, DropdownItem, Flex, Pagination, Table } from '@dolanske/vui'
+import { Alert, Badge, Button, defineTable, DropdownItem, Flex, Pagination, pushToast, Table } from '@dolanske/vui'
 import { computed, ref, watch } from 'vue'
 import AdminActions from '@/components/Admin/Shared/AdminActions.vue'
 import TableSkeleton from '@/components/Admin/Shared/TableSkeleton.vue'
@@ -14,6 +14,7 @@ import { useAdminCrudTable } from '@/composables/useAdminCrudTable'
 import { invalidateProjectsCache } from '@/composables/useDataProjects'
 import { useDiscussionSubscriptionsCache } from '@/composables/useDiscussionSubscriptionsCache'
 import { useBreakpoint } from '@/lib/mediaQuery'
+import { messageFromError } from '@/lib/utils/common'
 import ProjectDetails from './ProjectDetails.vue'
 import ProjectFilters from './ProjectFilters.vue'
 import ProjectForm from './ProjectForm.vue'
@@ -118,7 +119,12 @@ watch(adminTablePerPage, (perPage) => {
 
 setSort('Title', 'desc')
 
+const saveLoading = ref(false)
+const deleteLoading = ref(false)
+
 async function handleProjectSave(projectData: TablesInsert<'projects'> | TablesUpdate<'projects'>) {
+  saveLoading.value = true
+
   try {
     if (isEditMode.value && selectedProject.value) {
       const { error } = await supabase
@@ -153,15 +159,24 @@ async function handleProjectSave(projectData: TablesInsert<'projects'> | TablesU
     await fetchProjects()
   }
   catch (err: unknown) {
-    errorMessage.value = err instanceof Error ? err.message : 'An error occurred while saving the project'
+    // A toast keeps the form open with the edits in it. errorMessage holds load
+    // failures from the composable and replaces the whole table.
+    pushToast('Failed to save project', {
+      description: messageFromError(err, 'Please try again.'),
+    })
+  }
+  finally {
+    saveLoading.value = false
   }
 }
 
 async function handleProjectsDelete(projectIds: number[]) {
-  try {
-    if (projectIds.length === 0)
-      return
+  if (projectIds.length === 0)
+    return
 
+  deleteLoading.value = true
+
+  try {
     const { error } = await supabase
       .from('projects')
       .delete()
@@ -174,7 +189,12 @@ async function handleProjectsDelete(projectIds: number[]) {
     await fetchProjects()
   }
   catch (err: unknown) {
-    errorMessage.value = err instanceof Error ? err.message : 'An error occurred while deleting the project'
+    pushToast(projectIds.length === 1 ? 'Failed to delete project' : 'Failed to delete projects', {
+      description: messageFromError(err, 'Please try again.'),
+    })
+  }
+  finally {
+    deleteLoading.value = false
   }
 }
 
@@ -352,6 +372,8 @@ function clearFilters() {
     v-model:open="showProjectForm"
     :project="selectedProject"
     :is-edit-mode="isEditMode"
+    :save-loading="saveLoading"
+    :delete-loading="deleteLoading"
     @save="handleProjectSave"
     @delete="(projectId) => handleProjectsDelete([projectId])"
   />

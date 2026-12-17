@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Button, pushToast } from '@dolanske/vui'
 import SharedErrorToast from '@/components/Shared/ErrorToast.vue'
+import { messageFromError } from '@/lib/utils/common'
 
 const props = withDefaults(defineProps<{
   expand?: boolean
@@ -55,7 +56,7 @@ async function startSteamLink() {
   }
   catch (error) {
     console.error('Steam link error:', error)
-    showErrorToast(error instanceof Error ? error.message : 'Unable to start Steam authentication.')
+    showErrorToast(messageFromError(error, 'Unable to start Steam authentication.'))
     isLinking.value = false
   }
 }

@@ -3,6 +3,7 @@ import type { StorageBucketId } from '@/lib/storageAssets'
 import { computed, onBeforeMount, ref, watch } from 'vue'
 import StorageKPIRow from '@/components/Admin/Shared/StorageKPIRow.vue'
 import { CMS_BUCKET_ID, getBucketLabel } from '@/lib/storageAssets'
+import { messageFromError } from '@/lib/utils/common'
 
 const props = withDefaults(defineProps<{
   bucketId?: StorageBucketId
@@ -42,7 +43,7 @@ async function fetchMetrics() {
   }
   catch (error: unknown) {
     console.error('Failed to load asset metrics', error)
-    errorMessage.value = error instanceof Error ? error.message : 'Unable to load asset metrics'
+    errorMessage.value = messageFromError(error, 'Unable to load asset metrics')
   }
   finally {
     loading.value = false

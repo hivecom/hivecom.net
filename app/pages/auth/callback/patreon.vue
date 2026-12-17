@@ -2,6 +2,7 @@
 import { Button, Card, Flex, Spinner } from '@dolanske/vui'
 
 import { useSessionReady } from '@/composables/useSessionReady'
+import { messageFromError } from '@/lib/utils/common'
 import '@/assets/elements/auth.scss'
 
 const supabase = useSupabaseClient()
@@ -75,7 +76,7 @@ onMounted(async () => {
   }
   catch (err) {
     console.error('Error processing Patreon callback:', err)
-    fail(err instanceof Error ? err.message : 'An unknown error occurred')
+    fail(messageFromError(err, 'An unknown error occurred'))
   }
 })
 </script>

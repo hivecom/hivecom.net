@@ -2,7 +2,7 @@ import type { Tables } from '@/types/database.overrides'
 import type { Database } from '@/types/database.types'
 import { pushToast } from '@dolanske/vui'
 import { useMfaStatus } from '@/composables/useMfaStatus'
-import { isNil } from '@/lib/utils/common'
+import { isNil, messageFromError } from '@/lib/utils/common'
 
 // Module-level flag so the auto-save watcher is only ever registered once,
 // regardless of how many components call useDataUserSettings().
@@ -47,6 +47,7 @@ export function getDefaultUserSettings(): Tables<'user_settings'>['data'] {
     chat_font_size: 13,
     chat_mobile_font_size: 14,
     chat_mention_keywords: [],
+    chat_hidden_users: [],
     chat_browser_notifications: false,
     chat_sound_mention_choice: 'none',
     chat_sound_message_choice: 'none',
@@ -168,7 +169,7 @@ export function useDataUserSettings() {
         .throwOnError()
     }
     catch (e) {
-      pushToast('Failed to save settings', { description: e instanceof Error ? e.message : 'Unknown error' })
+      pushToast('Failed to save settings', { description: messageFromError(e, 'Unknown error') })
     }
   }
 

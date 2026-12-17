@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Alert, Button, Card, Flex } from '@dolanske/vui'
 import { useBreakpoint } from '@/lib/mediaQuery'
-import { scrollToId } from '@/lib/utils/common'
+import { messageFromError, scrollToId } from '@/lib/utils/common'
 
 const supabase = useSupabaseClient()
 const user = useSupabaseUser()
@@ -36,7 +36,7 @@ async function sendPasswordReset() {
     passwordResetSent.value = true
   }
   catch (error) {
-    passwordResetError.value = error instanceof Error ? error.message : 'An error occurred.'
+    passwordResetError.value = messageFromError(error, 'An error occurred.')
   }
   finally {
     passwordResetLoading.value = false

@@ -2,6 +2,7 @@
 import { Alert, Button, Card, Flex, Input, Spinner } from '@dolanske/vui'
 import ErrorAlert from '@/components/Shared/ErrorAlert.vue'
 import PasswordPolicyHint from '@/components/Shared/PasswordPolicyHint.vue'
+import { messageFromError } from '@/lib/utils/common'
 import { isPasswordValid } from '@/lib/utils/password'
 
 const supabase = useSupabaseClient()
@@ -102,7 +103,7 @@ async function initializeRecoveryFlow() {
     }, 10000)
   }
   catch (err) {
-    error.value = err instanceof Error ? err.message : 'Unable to validate password reset link.'
+    error.value = messageFromError(err, 'Unable to validate password reset link.')
     loading.value = false
   }
 }
@@ -136,7 +137,7 @@ async function submitPasswordReset() {
     }, 2000)
   }
   catch (err) {
-    passwordResetError.value = err instanceof Error ? err.message : 'An error occurred.'
+    passwordResetError.value = messageFromError(err, 'An error occurred.')
   }
   finally {
     passwordLoading.value = false

@@ -3,6 +3,7 @@ import type { Database } from '@/types/database.types'
 import { ref, watch } from 'vue'
 import { useCache } from '@/composables/useCache'
 import { CACHE_NAMESPACES } from '@/lib/cache/namespaces'
+import { messageFromError } from '@/lib/utils/common'
 import { expandRecurringEvent } from '@/lib/utils/rrule'
 
 // Shares the events namespace so invalidateEventsCache() also busts paged results.
@@ -144,7 +145,7 @@ export function useDataEventsPaged(
       _pagedEventsCache.set(key, filtered)
     }
     catch (err) {
-      errorActive.value = err instanceof Error ? err.message : 'Failed to fetch events'
+      errorActive.value = messageFromError(err, 'Failed to fetch events')
     }
     finally {
       loadingActive.value = false
@@ -214,7 +215,7 @@ export function useDataEventsPaged(
       _pagedEventsCache.set(key, rows)
     }
     catch (err) {
-      errorPast.value = err instanceof Error ? err.message : 'Failed to fetch past events'
+      errorPast.value = messageFromError(err, 'Failed to fetch past events')
     }
     finally {
       loadingPast.value = false

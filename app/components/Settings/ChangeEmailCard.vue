@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Alert, Button, Card, Flex, Input } from '@dolanske/vui'
 import { useBreakpoint } from '@/lib/mediaQuery'
+import { messageFromError } from '@/lib/utils/common'
 
 const TRAILING_SLASH_RE = /\/$/
 
@@ -78,7 +79,7 @@ async function requestEmailChange() {
     confirmNewEmail.value = ''
   }
   catch (error) {
-    emailChangeError.value = error instanceof Error ? error.message : 'Unable to request email change.'
+    emailChangeError.value = messageFromError(error, 'Unable to request email change.')
   }
   finally {
     emailChangeLoading.value = false

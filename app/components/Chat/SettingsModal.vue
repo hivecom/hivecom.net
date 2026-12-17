@@ -2,6 +2,7 @@
 import type { StoredBufferMeta, StoredMessage } from '@/lib/chat/bufferCache'
 import { Badge, Button, ButtonGroup, Divider, Flex, Input, Modal, Slider, Spinner, Switch, Tab, Tabs } from '@dolanske/vui'
 import { computed, ref, watch } from 'vue'
+import SettingsTermList from '@/components/Chat/SettingsTermList.vue'
 import ReactionsEditor from '@/components/Reactions/ReactionsEditor.vue'
 import SoundChoicePicker from '@/components/Shared/SoundChoicePicker.vue'
 import { DEFAULT_QUICK_REACTIONS, useDataUserSettings } from '@/composables/useDataUserSettings'
@@ -259,22 +260,6 @@ watch(activeTab, async (tab) => {
 watch(() => settings.value.chat_cache_max_messages_per_buffer, (cap) => {
   setCacheCap(cap)
 }, { immediate: true })
-const keywordDraft = ref('')
-
-function addKeyword() {
-  const value = keywordDraft.value.trim()
-  if (!value)
-    return
-
-  const exists = settings.value.chat_mention_keywords.some(k => k.toLowerCase() === value.toLowerCase())
-  if (!exists)
-    settings.value.chat_mention_keywords = [...settings.value.chat_mention_keywords, value]
-  keywordDraft.value = ''
-}
-
-function removeKeyword(index: number) {
-  settings.value.chat_mention_keywords = settings.value.chat_mention_keywords.filter((_, i) => i !== index)
-}
 
 // Typing indicators render on their own so the quick reactions editor can sit
 // directly beneath them. The rest are plain on/off rows.
@@ -418,6 +403,14 @@ async function toggleBrowserNotifications(value = false) {
           <Switch v-model="settings.chat_irc_native_modes" />
         </Flex>
 
+        <Flex column gap="xs" expand>
+          <Flex column gap="xxs" class="chat-settings__text">
+            <span class="text-s">Hidden users</span>
+            <span class="text-xs text-color-lighter">Leave these nicknames out of the channel user list. <code>*</code> stands for any run of characters and <code>?</code> for a single one, so <code>User*</code> hides User1 and User32.</span>
+          </Flex>
+          <SettingsTermList v-model="settings.chat_hidden_users" placeholder="Add a nickname or pattern" remove-label="Remove hidden user" />
+        </Flex>
+
         <Flex v-if="isDev" y-center x-between expand>
           <Flex column gap="xxs" class="chat-settings__text">
             <span class="text-s">Tag message display</span>
@@ -487,7 +480,7 @@ async function toggleBrowserNotifications(value = false) {
               <span class="text-s">Timestamp format</span>
               <span class="text-xs text-color-lighter">Format string for message timestamps, e.g. <code>MMM D, HH:mm</code>. Leave blank to use the default.</span>
             </Flex>
-            <Input v-model="settings.chat_timestamp_format" expand size="s" placeholder="HH:mm:ss" />
+            <Input v-model="settings.chat_timestamp_format" expand placeholder="HH:mm:ss" />
           </Flex>
         </template>
       </template>
@@ -531,34 +524,7 @@ async function toggleBrowserNotifications(value = false) {
             <span class="text-s">Mention keywords</span>
             <span class="text-xs text-color-lighter">Highlight messages containing any of these words, in addition to your nickname.</span>
           </Flex>
-          <Flex gap="xs" expand>
-            <Input
-              v-model="keywordDraft"
-              expand
-              size="s"
-              placeholder="Add a keyword"
-              @keydown.enter.prevent="addKeyword"
-            />
-            <Button :disabled="!keywordDraft.trim()" @click="addKeyword">
-              <template #icon>
-                <Icon name="ph:plus" />
-              </template>
-              Add
-            </Button>
-          </Flex>
-          <Flex v-if="settings.chat_mention_keywords.length" gap="xs" wrap>
-            <Badge
-              v-for="(keyword, index) in settings.chat_mention_keywords"
-              :key="keyword"
-              variant="accent"
-              class="chat-settings__keyword"
-            >
-              {{ keyword }}
-              <button type="button" class="chat-settings__keyword-remove" aria-label="Remove keyword" @click="removeKeyword(index)">
-                <Icon name="ph:x" />
-              </button>
-            </Badge>
-          </Flex>
+          <SettingsTermList v-model="settings.chat_mention_keywords" placeholder="Add a keyword" remove-label="Remove keyword" />
         </Flex>
 
         <!-- Sounds -->
@@ -714,12 +680,6 @@ async function toggleBrowserNotifications(value = false) {
     flex-shrink: 0;
   }
 
-  &__keyword {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-xxs);
-  }
-
   &__file-input {
     display: none;
   }
@@ -734,23 +694,6 @@ async function toggleBrowserNotifications(value = false) {
 
     &:last-child {
       border-bottom: none;
-    }
-  }
-
-  &__keyword-remove {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0;
-    border: none;
-    background: none;
-    color: inherit;
-    cursor: pointer;
-    opacity: 0.7;
-    transition: opacity var(--transition-fast);
-
-    &:hover {
-      opacity: 1;
     }
   }
 }

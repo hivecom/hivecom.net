@@ -2,6 +2,7 @@
 import { Alert, Button, Card, Flex, Input, pushToast } from '@dolanske/vui'
 import ConfirmModal from '@/components/Shared/ConfirmModal.vue'
 import { useBreakpoint } from '@/lib/mediaQuery'
+import { messageFromError } from '@/lib/utils/common'
 
 const supabase = useSupabaseClient()
 const user = useSupabaseUser()
@@ -70,7 +71,7 @@ async function deleteAccount() {
     navigateTo('/')
   }
   catch (error) {
-    deleteAccountError.value = error instanceof Error ? error.message : 'Unable to delete account.'
+    deleteAccountError.value = messageFromError(error, 'Unable to delete account.')
   }
   finally {
     deleteAccountLoading.value = false

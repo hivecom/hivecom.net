@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { KvEntry } from '@/lib/kvstore'
-import { Alert, Badge, Button, defineTable, DropdownItem, Flex, Input, Pagination, Table } from '@dolanske/vui'
+import { Alert, Badge, Button, defineTable, DropdownItem, Flex, Input, Pagination, pushToast, Table } from '@dolanske/vui'
 import { computed, onBeforeMount, ref } from 'vue'
 import AdminActions from '@/components/Admin/Shared/AdminActions.vue'
 import TableSkeleton from '@/components/Admin/Shared/TableSkeleton.vue'
@@ -10,6 +10,7 @@ import TableContainer from '@/components/Shared/TableContainer.vue'
 import { renderKvValue } from '@/lib/kvstore'
 import { useBreakpoint } from '@/lib/mediaQuery'
 
+import { messageFromError } from '@/lib/utils/common'
 import KVStoreEditModal from './KVStoreEditModal.vue'
 
 type KvType = KvEntry['type']
@@ -27,6 +28,7 @@ const showModal = ref(false)
 const isEditMode = ref(false)
 const selectedEntry = ref<KvEntry | null>(null)
 const showBulkDeleteConfirm = ref(false)
+const saveLoading = ref(false)
 
 const actionLoading = ref<Record<string, boolean>>({})
 
@@ -82,7 +84,7 @@ async function fetchEntries() {
     entries.value = (data || []) as KvEntry[]
   }
   catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : 'Failed to load KV entries'
+    errorMessage.value = messageFromError(error, 'Failed to load KV entries')
   }
   finally {
     loading.value = false
@@ -102,7 +104,8 @@ function openEditModal(entry: KvEntry) {
 }
 
 async function handleSave(payload: { key: string, type: KvType, value: unknown }) {
-  errorMessage.value = ''
+  saveLoading.value = true
+
   try {
     actionLoading.value[payload.key] = true
     if (isEditMode.value && selectedEntry.value) {
@@ -130,18 +133,23 @@ async function handleSave(payload: { key: string, type: KvType, value: unknown }
         throw error
     }
 
+    showModal.value = false
     await fetchEntries()
   }
   catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : 'Failed to save entry'
+    // A toast keeps the modal open with the edits in it. errorMessage is for
+    // load failures: it replaces the whole table.
+    pushToast('Failed to save entry', {
+      description: messageFromError(error, 'Please try again.'),
+    })
   }
   finally {
+    saveLoading.value = false
     actionLoading.value[payload.key] = false
   }
 }
 
 async function handleDelete(entryOrEntries: KvEntry | KvEntry[]) {
-  errorMessage.value = ''
   const entriesToDelete = Array.isArray(entryOrEntries) ? entryOrEntries : [entryOrEntries]
   const keys = entriesToDelete.map(entry => entry.key)
 
@@ -164,7 +172,9 @@ async function handleDelete(entryOrEntries: KvEntry | KvEntry[]) {
     await fetchEntries()
   }
   catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : 'Failed to delete entry'
+    pushToast(keys.length === 1 ? 'Failed to delete entry' : 'Failed to delete entries', {
+      description: messageFromError(error, 'Please try again.'),
+    })
   }
   finally {
     keys.forEach((key) => {
@@ -196,7 +206,6 @@ onBeforeMount(fetchEntries)
         <Input
           v-model="search"
           placeholder="Search key or value"
-          clearable
           :expand="isBelowMedium"
         >
           <template #start>
@@ -318,6 +327,7 @@ onBeforeMount(fetchEntries)
     v-model:open="showModal"
     :entry="selectedEntry"
     :is-edit-mode="isEditMode"
+    :save-loading="saveLoading"
     @save="handleSave"
   />
 </template>

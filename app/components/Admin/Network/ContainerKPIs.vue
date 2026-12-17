@@ -4,6 +4,7 @@ import { computed, ref, watch } from 'vue'
 import constants from '~~/constants.json'
 import { getContainerStatus } from '@/lib/containerStatus'
 
+import { messageFromError } from '@/lib/utils/common'
 import KPICard from '../KPICard.vue'
 import KPIContainer from '../KPIContainer.vue'
 
@@ -91,7 +92,7 @@ async function fetchContainerMetrics() {
     metrics.value = newMetrics
   }
   catch (error: unknown) {
-    errorMessage.value = error instanceof Error ? error.message : 'Failed to fetch container metrics'
+    errorMessage.value = messageFromError(error, 'Failed to fetch container metrics')
   }
   finally {
     loading.value = false
