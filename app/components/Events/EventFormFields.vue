@@ -1,15 +1,18 @@
 <script setup lang="ts">
+import type { SelectOption } from '@dolanske/vui'
 import type { StorageBucketId } from '@/lib/storageAssets'
 import { Button, Calendar, Flex, Grid, Input, Switch } from '@dolanske/vui'
 import { computed, ref, watch } from 'vue'
 import RichTextEditor from '@/components/Editor/RichTextEditor.vue'
 import RecurrenceBuilder from '@/components/Events/RecurrenceBuilder.vue'
+import ExpandableSelect from '@/components/Shared/ExpandableSelect.vue'
 import GameSelect from '@/components/Shared/GameSelect.vue'
 import { useDataGames } from '@/composables/useDataGames'
 import { useFieldUpdate } from '@/composables/useFieldUpdate'
 import { useBreakpoint } from '@/lib/mediaQuery'
 import { displayDateTime, fullDateTimeWeekday } from '@/lib/utils/date'
 import { expandRecurringEvent, isOccurrenceExcluded } from '@/lib/utils/rrule'
+import { timeZoneNames } from '@/lib/utils/timezone'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -26,6 +29,7 @@ export interface FormState {
   markdown: string
   recurrence_rule: string | null
   excluded_dates: string[]
+  timezone: string
   games: number[]
 }
 
@@ -97,6 +101,26 @@ function onDateUpdate(val: Date | null) {
     update('date', val)
 }
 
+// ── Time zone ────────────────────────────────────────────────────────────────
+// Only a recurring series uses it, so it shows with the recurrence settings.
+
+const showTimeZone = computed(() =>
+  props.showRecurrenceBuilder && props.modelValue.recurrence_rule != null && props.modelValue.recurrence_rule !== '',
+)
+
+const timeZoneOptions = computed<SelectOption[]>(() =>
+  timeZoneNames(props.modelValue.timezone).map(name => ({ label: name.replaceAll('_', ' '), value: name })),
+)
+
+const timeZoneModel = computed<SelectOption[]>({
+  get: () => timeZoneOptions.value.filter(option => option.value === props.modelValue.timezone),
+  set: (selection) => {
+    const value = selection?.[0]?.value
+    if (typeof value === 'string')
+      update('timezone', value)
+  },
+})
+
 // ── Upcoming occurrences ─────────────────────────────────────────────────────
 // Lists the series from the form's own date and rule so pending edits preview
 // immediately. Removals are staged in excluded_dates and land with the save.
@@ -107,13 +131,13 @@ const OCCURRENCE_HORIZON_MS = 5 * 365 * 24 * 60 * 60 * 1000
 const occurrenceLimit = ref(OCCURRENCE_PAGE_SIZE)
 
 const upcomingOccurrences = computed(() => {
-  const { date, recurrence_rule, excluded_dates } = props.modelValue
+  const { date, recurrence_rule, excluded_dates, timezone } = props.modelValue
   if (!props.isEditMode || !props.showRecurrenceBuilder || date == null || recurrence_rule == null || recurrence_rule === '')
     return []
 
   // Expand without exclusions so removed dates stay listed and can be restored.
   const now = new Date()
-  const series = { date: date.toISOString(), recurrence_rule }
+  const series = { date: date.toISOString(), recurrence_rule, timezone }
 
   return expandRecurringEvent(series, now, new Date(now.getTime() + OCCURRENCE_HORIZON_MS))
     .map(occurrence => ({
@@ -258,7 +282,19 @@ defineExpose({ flushPendingUploads })
       v-if="showRecurrenceBuilder"
       :model-value="modelValue.recurrence_rule"
       :event-date="modelValue.date"
+      :timezone="modelValue.timezone"
       @update:model-value="update('recurrence_rule', $event)"
+    />
+
+    <ExpandableSelect
+      v-if="showTimeZone"
+      v-model="timeZoneModel"
+      :options="timeZoneOptions"
+      label="Time zone"
+      hint="The series repeats at the same local time in this zone, through daylight saving changes."
+      single
+      search
+      expand
     />
 
     <Flex v-if="upcomingOccurrences.length > 0" column gap="xs" expand>

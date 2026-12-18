@@ -252,11 +252,45 @@ function initializeGoogleAuth(serviceAccountKey: string) {
   return auth;
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+const HALF_DAY_SECONDS = 12 * 60 * 60;
 
-function formatIcalUtc(date: Date): string {
-  return date.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+interface WallTime {
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+  second: number;
 }
+
+function toWallTime(date: Date, timeZone: string): WallTime {
+  const parts: Record<string, string> = {};
+  const formatter = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+    hour: "numeric",
+    minute: "numeric",
+    second: "numeric",
+  });
+
+  for (const part of formatter.formatToParts(date)) {
+    parts[part.type] = part.value;
+  }
+
+  return {
+    year: Number(parts.year),
+    month: Number(parts.month),
+    day: Number(parts.day),
+    hour: Number(parts.hour),
+    minute: Number(parts.minute),
+    second: Number(parts.second),
+  };
+}
+
+const pad = (n: number) => String(n).padStart(2, "0");
 
 function buildGoogleRecurrence(
   eventData: EventData,
@@ -271,25 +305,40 @@ function buildGoogleRecurrence(
     return recurrence;
   }
 
-  // Google expands the series in UTC, so every occurrence shares the start's
-  // UTC time of day. Removed dates were computed in the remover's local time
-  // and can sit an hour off across DST, which Google wouldn't match. Snap each
-  // one to the nearest UTC day at the series' time of day.
-  const timeOfDay = eventStart.getTime() % DAY_MS;
+  // Google only drops an EXDATE that names an instance exactly. Each removed
+  // date becomes its day in the series' zone at the series' time of day.
+  // Dates removed before series had a zone were computed in the remover's
+  // local time and can sit an hour off, so a time more than half a day from
+  // the series' belongs to the neighbouring day.
+  const timeZone = eventData.timezone;
+  const start = toWallTime(eventStart, timeZone);
+  const startSeconds = start.hour * 3600 + start.minute * 60 + start.second;
+  const startTime = `T${pad(start.hour)}${pad(start.minute)}${
+    pad(start.second)
+  }`;
+
   const exdates = eventData.excluded_dates.map((excluded) => {
-    const time = new Date(excluded).getTime();
-    let snapped = time - (time % DAY_MS) + timeOfDay;
+    const wall = toWallTime(new Date(excluded), timeZone);
+    const delta = wall.hour * 3600 + wall.minute * 60 + wall.second -
+      startSeconds;
+    const shift = delta > HALF_DAY_SECONDS
+      ? 1
+      : delta < -HALF_DAY_SECONDS
+      ? -1
+      : 0;
+    const day = new Date(Date.UTC(wall.year, wall.month - 1, wall.day + shift));
 
-    if (snapped - time > DAY_MS / 2) {
-      snapped -= DAY_MS;
-    } else if (time - snapped > DAY_MS / 2) {
-      snapped += DAY_MS;
-    }
-
-    return formatIcalUtc(new Date(snapped));
+    return `${day.getUTCFullYear()}${pad(day.getUTCMonth() + 1)}${
+      pad(day.getUTCDate())
+    }${startTime}`;
   });
 
-  recurrence.push(`EXDATE:${exdates.join(",")}`);
+  // RFC 5545 writes UTC times with a Z instead of a TZID.
+  recurrence.push(
+    timeZone === "UTC"
+      ? `EXDATE:${exdates.map((exdate) => `${exdate}Z`).join(",")}`
+      : `EXDATE;TZID=${timeZone}:${exdates.join(",")}`,
+  );
   return recurrence;
 }
 
@@ -311,13 +360,14 @@ function buildGoogleEventPayload(eventData: EventData) {
   return {
     summary: eventData.title,
     description: descriptionParts.join("\n\n"),
+    // Google expands a recurring event in its start zone.
     start: {
       dateTime: eventStart.toISOString(),
-      timeZone: "UTC",
+      timeZone: eventData.timezone,
     },
     end: {
       dateTime: eventEnd.toISOString(),
-      timeZone: "UTC",
+      timeZone: eventData.timezone,
     },
     // Pass RRULE to Google Calendar when set, or clear it when removed.
     recurrence: buildGoogleRecurrence(eventData, eventStart),

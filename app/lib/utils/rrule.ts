@@ -1,4 +1,6 @@
+import type { WallTime } from '@/lib/utils/timezone'
 import type { Tables } from '@/types/database.overrides'
+import { daysInMonth, fromWallTime, resolveTimeZone, toWallTime } from '@/lib/utils/timezone'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -7,6 +9,7 @@ type EventRow = Tables<'events'>
 /** The fields expansion reads, so unsaved form state can be expanded too. */
 type ExpandableEvent = Pick<EventRow, 'date' | 'recurrence_rule'> & {
   excluded_dates?: readonly string[] | null
+  timezone?: string | null
 }
 
 interface ParsedRRule {
@@ -82,39 +85,12 @@ function parseRRule(rule: string): ParsedRRule | null {
   }
 }
 
-// ─── Date helpers ─────────────────────────────────────────────────────────────
-
-/** Sets the local date part on a copy, keeping the time of day. */
-function withDate(original: Date, year: number, month: number, day: number): Date {
-  const d = new Date(original)
-  d.setFullYear(year, month, day)
-  return d
-}
-
-/** Mutates `d`. */
-function addDays(d: Date, n: number): Date {
-  d.setDate(d.getDate() + n)
-  return d
-}
-
-function addMonths(d: Date, n: number): Date {
-  const result = new Date(d)
-  result.setMonth(result.getMonth() + n)
-  return result
-}
-
-function addYears(d: Date, n: number): Date {
-  const result = new Date(d)
-  result.setFullYear(result.getFullYear() + n)
-  return result
-}
-
 // ─── Excluded dates ───────────────────────────────────────────────────────────
 
-// Occurrences step in the viewer's local time, so the same one can land an hour
-// or two apart in UTC across DST. Six hours absorbs that and stays well under
-// the one day minimum gap. The excluded_dates RSVP cleanup trigger must use the
-// same value.
+// Dates removed before series had a time zone were stepped in the remover's
+// local time, so they can sit an hour or two off the occurrence they meant. Six
+// hours absorbs that and stays well under the one day minimum gap. The
+// excluded_dates RSVP cleanup trigger must use the same value.
 const EXCLUSION_TOLERANCE_MS = 6 * 60 * 60 * 1000
 
 export function isOccurrenceExcluded(date: Date | string, excludedDates: readonly string[] | null | undefined): boolean {
@@ -128,10 +104,78 @@ export function isOccurrenceExcluded(date: Date | string, excludedDates: readonl
 // ─── Expand ───────────────────────────────────────────────────────────────────
 
 const MAX_OCCURRENCES = 500
+const MAX_PERIODS = 2000
+const DAY_MS = 24 * 60 * 60 * 1000
+
+// The longest a period can run, so skipping ahead never passes the window.
+// Daily and weekly periods can run an hour longer across DST, which the skip's
+// one period of slack covers.
+const LONGEST_PERIOD_MS: Record<ParsedRRule['freq'], number> = {
+  DAILY: DAY_MS,
+  WEEKLY: 7 * DAY_MS,
+  MONTHLY: 31 * DAY_MS,
+  YEARLY: 366 * DAY_MS,
+}
+
+/**
+ * Start times of the occurrences in period `k`, in order. A period is one step
+ * of FREQ times INTERVAL from the origin. Weeks start on Monday, the RRULE
+ * default, which Google uses too.
+ */
+function periodTimes(rule: ParsedRRule, origin: WallTime, timeZone: string, k: number): number[] {
+  // Every occurrence keeps the origin's wall-clock time in the series' zone.
+  const at = (year: number, month: number, day: number) =>
+    fromWallTime({ ...origin, year, month, day }, timeZone)
+
+  switch (rule.freq) {
+    case 'DAILY':
+      return [at(origin.year, origin.month, origin.day + k * rule.interval)]
+
+    case 'WEEKLY': {
+      if (rule.byDay.length === 0)
+        return [at(origin.year, origin.month, origin.day + 7 * k * rule.interval)]
+
+      const monday = origin.day - ((origin.weekday + 6) % 7) + 7 * k * rule.interval
+      const offsets = rule.byDay
+        .map(code => DAY_CODE_TO_INDEX[code])
+        .filter((index): index is number => index != null)
+        .map(index => (index + 6) % 7)
+        .sort((a, b) => a - b)
+
+      return offsets.map(offset => at(origin.year, origin.month, monday + offset))
+    }
+
+    case 'MONTHLY': {
+      const monthIndex = origin.month + k * rule.interval
+      const year = origin.year + Math.floor(monthIndex / 12)
+      const month = ((monthIndex % 12) + 12) % 12
+      const day = rule.byMonthDay ?? origin.day
+
+      // A month too short for the day has no occurrence, e.g. the 31st in April.
+      if (day < 1 || day > daysInMonth(year, month))
+        return []
+
+      return [at(year, month, day)]
+    }
+
+    case 'YEARLY': {
+      const year = origin.year + k * rule.interval
+
+      // February 29 only happens in leap years.
+      if (origin.day > daysInMonth(year, origin.month))
+        return []
+
+      return [at(year, origin.month, origin.day)]
+    }
+  }
+}
 
 /**
  * Occurrences within [windowStart, windowEnd], each a spread of the original
  * with `date` overridden. A non-recurring event comes back as [event].
+ *
+ * A series repeats on the wall clock of its own time zone, so every viewer gets
+ * the same instants and the time holds across DST where the organizer lives.
  */
 export function expandRecurringEvent<T extends ExpandableEvent>(
   event: T,
@@ -145,107 +189,41 @@ export function expandRecurringEvent<T extends ExpandableEvent>(
   if (!parsed)
     return [event]
 
-  const winStart = new Date(windowStart)
-  const winEnd = new Date(windowEnd)
-  const winEndTime = winEnd.getTime()
-  const effectiveEndTime = parsed.until != null ? Math.min(winEndTime, parsed.until.getTime()) : winEndTime
-  const effectiveWinEnd = new Date(effectiveEndTime)
-  const originDate = new Date(event.date)
+  const originTime = new Date(event.date).getTime()
+  const startTime = new Date(windowStart).getTime()
+  const windowEndTime = new Date(windowEnd).getTime()
+  const endTime = parsed.until != null ? Math.min(windowEndTime, parsed.until.getTime()) : windowEndTime
 
-  if (originDate > winEnd)
+  if (originTime > windowEndTime)
     return []
+
+  const timeZone = resolveTimeZone(event.timezone)
+  const origin = toWallTime(originTime, timeZone)
+
+  // Skip the periods that end before the window instead of walking up from
+  // the origin, which ran out of steps on long-running daily series.
+  const periodMs = LONGEST_PERIOD_MS[parsed.freq] * parsed.interval
+  const firstPeriod = Math.max(0, Math.floor((startTime - originTime) / periodMs) - 1)
 
   const results: T[] = []
 
-  const pushIfInWindow = (d: Date) => {
-    if (isOccurrenceExcluded(d, event.excluded_dates))
-      return null
+  for (let k = firstPeriod; k < firstPeriod + MAX_PERIODS; k++) {
+    const times = periodTimes(parsed, origin, timeZone, k)
 
-    if (d >= winStart && d <= effectiveWinEnd && results.length < MAX_OCCURRENCES) {
-      results.push({ ...event, date: d.toISOString() })
-      return true
-    }
-    return null
-  }
+    if (times.length > 0 && times[0]! > endTime)
+      break
 
-  if (parsed.freq === 'DAILY') {
-    const cursor = new Date(originDate)
-    let count = 0
-    while (cursor.getTime() <= effectiveEndTime && count < MAX_OCCURRENCES) {
-      pushIfInWindow(new Date(cursor))
-      addDays(cursor, parsed.interval)
-      count++
-    }
-  }
-  else if (parsed.freq === 'WEEKLY') {
-    if (parsed.byDay.length > 0) {
-      const cursor = new Date(originDate)
-      cursor.setDate(cursor.getDate() - cursor.getDay()) // rewind to Sunday
-      cursor.setHours(
-        originDate.getHours(),
-        originDate.getMinutes(),
-        originDate.getSeconds(),
-        originDate.getMilliseconds(),
-      )
+    for (const time of times) {
+      if (time < originTime || time < startTime || time > endTime)
+        continue
 
-      let count = 0
-      while (cursor.getTime() <= effectiveEndTime && count < MAX_OCCURRENCES) {
-        for (const dayCode of parsed.byDay) {
-          const dayIndex = DAY_CODE_TO_INDEX[dayCode]
-          if (dayIndex === undefined)
-            continue
+      if (isOccurrenceExcluded(new Date(time), event.excluded_dates))
+        continue
 
-          const occurrence = new Date(cursor)
-          occurrence.setDate(cursor.getDate() + dayIndex)
-          if (occurrence >= originDate) {
-            pushIfInWindow(occurrence)
-          }
-          count++
-          if (count >= MAX_OCCURRENCES)
-            break
-        }
+      results.push({ ...event, date: new Date(time).toISOString() })
 
-        addDays(cursor, 7 * parsed.interval)
-      }
-    }
-    else {
-      // No BYDAY, so the event's own weekday.
-      const cursor = new Date(originDate)
-      let count = 0
-      while (cursor.getTime() <= effectiveEndTime && count < MAX_OCCURRENCES) {
-        pushIfInWindow(new Date(cursor))
-        addDays(cursor, 7 * parsed.interval)
-        count++
-      }
-    }
-  }
-  else if (parsed.freq === 'MONTHLY') {
-    const targetDay = parsed.byMonthDay ?? originDate.getDate()
-
-    let cursorTime = new Date(originDate).getTime()
-    let count = 0
-    while (cursorTime <= effectiveEndTime && count < MAX_OCCURRENCES) {
-      const cursor = new Date(cursorTime)
-      const candidate = withDate(originDate, cursor.getFullYear(), cursor.getMonth(), targetDay)
-
-      // Skip months where the day overflows, e.g. Feb 31 into March.
-      if (candidate.getMonth() === cursor.getMonth()) {
-        if (candidate >= originDate) {
-          pushIfInWindow(candidate)
-        }
-      }
-      cursorTime = addMonths(cursor, parsed.interval).getTime()
-      count++
-    }
-  }
-  else if (parsed.freq === 'YEARLY') {
-    let cursorTime = new Date(originDate).getTime()
-    let count = 0
-    while (cursorTime <= effectiveEndTime && count < MAX_OCCURRENCES) {
-      const cursor = new Date(cursorTime)
-      pushIfInWindow(new Date(cursor))
-      cursorTime = addYears(cursor, parsed.interval).getTime()
-      count++
+      if (results.length >= MAX_OCCURRENCES)
+        return results
     }
   }
 
@@ -259,7 +237,8 @@ const FORK_HORIZON_MS = 5 * 365 * 24 * 60 * 60 * 1000
 /**
  * Where an edit splits a series that has already run. The current series ends
  * at `until`, its last past occurrence, and the edited one begins at `start`.
- * Null when the series hasn't had an occurrence yet.
+ * Null when there is nothing to split: the series hasn't had an occurrence
+ * yet, or the edited one has none left. Those edits save in place.
  */
 export function planSeriesFork(
   current: ExpandableEvent,
@@ -273,19 +252,24 @@ export function planSeriesFork(
   if (lastPast == null)
     return null
 
+  const until = new Date(lastPast.date)
   const editedStart = new Date(edited.date)
+
+  // A start moved into the future is the organizer's own choice and stays.
+  if (editedStart > now)
+    return { until, start: editedStart }
 
   // A start left in the past would replay every occurrence the old series
   // already had, so it rolls forward to the edited rule's first one after now.
-  // A start moved into the future is the organizer's own choice and stays.
-  const upcoming = editedStart > now
-    ? null
-    : expandRecurringEvent(edited, now, new Date(now.getTime() + FORK_HORIZON_MS))[0]
+  const upcoming = expandRecurringEvent(edited, now, new Date(now.getTime() + FORK_HORIZON_MS))[0]
 
-  return {
-    until: new Date(lastPast.date),
-    start: upcoming != null ? new Date(upcoming.date) : editedStart,
-  }
+  // An UNTIL in the past leaves the edited rule nothing to roll forward to. A
+  // fork from here would insert the whole history again as a second series.
+  // The half a fork leaves behind is capped this way, so editing it lands here.
+  if (upcoming == null)
+    return null
+
+  return { until, start: new Date(upcoming.date) }
 }
 
 // ─── Humanize ─────────────────────────────────────────────────────────────────

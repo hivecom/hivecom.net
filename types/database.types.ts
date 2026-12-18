@@ -754,6 +754,7 @@ export type Database = {
           recurrence_exception: boolean
           recurrence_parent_id: number | null
           recurrence_rule: string | null
+          timezone: string
           title: string
         }
         ComputedFields: never
@@ -782,6 +783,7 @@ export type Database = {
           recurrence_exception?: boolean
           recurrence_parent_id?: number | null
           recurrence_rule?: string | null
+          timezone?: string
           title?: string
         }
         Update: {
@@ -809,6 +811,7 @@ export type Database = {
           recurrence_exception?: boolean
           recurrence_parent_id?: number | null
           recurrence_rule?: string | null
+          timezone?: string
           title?: string
         }
         Relationships: [
@@ -2681,6 +2684,7 @@ export type Database = {
           recurrence_exception: boolean
           recurrence_parent_id: number
           recurrence_rule: string
+          timezone: string
           title: string
           total_count: number
         }[]
@@ -3123,6 +3127,7 @@ export type Database = {
           recurrence_exception: boolean
           recurrence_parent_id: number | null
           recurrence_rule: string | null
+          timezone: string
           title: string
         }[]
         SetofOptions: {
@@ -3185,6 +3190,7 @@ export type Database = {
       is_owner: { Args: { record_user_id: string }; Returns: boolean }
       is_profile_owner: { Args: { profile_id: string }; Returns: boolean }
       is_valid_hex_color: { Args: { value: string }; Returns: boolean }
+      is_valid_time_zone: { Args: { p_name: string }; Returns: boolean }
       list_storage_objects: {
         Args: {
           p_bucket_id: string

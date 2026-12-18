@@ -53,7 +53,7 @@ export async function forkEventSeries(
   })
 
   if (plan == null)
-    throw new Error('This series has no past occurrences to split from.')
+    throw new Error('This series has nothing to split: it has not run yet or has already ended.')
 
   const { data: forkedId, error } = await supabase.rpc('fork_event', {
     p_event_id: event.id,

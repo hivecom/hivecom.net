@@ -2,12 +2,16 @@
 import { Button, Calendar, Flex, Input, Select } from '@dolanske/vui'
 import { computed, ref, watch } from 'vue'
 import { fullDate } from '@/lib/utils/date'
+import { resolveTimeZone, toWallTime } from '@/lib/utils/timezone'
 
 const props = defineProps<{
   modelValue: string | null
 
   // Derives defaults for BYMONTHDAY (monthly) and BYDAY (weekly) when no rule exists yet
   eventDate?: Date | null
+
+  // The series repeats in this zone, so the defaults read the event date there
+  timezone?: string | null
 }>()
 
 const emit = defineEmits<{
@@ -52,8 +56,14 @@ const untilDate = ref<Date | null>(null)
 
 const WEEKDAY_TO_CODE: DayCode[] = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA']
 
+// Near midnight the event's day in the series' zone can differ from the
+// browser's, and the rule repeats in the series' zone.
+function wallDate(d: Date) {
+  return toWallTime(d.getTime(), resolveTimeZone(props.timezone))
+}
+
 function dayCodeFromDate(d: Date): DayCode {
-  return WEEKDAY_TO_CODE[d.getDay()]!
+  return WEEKDAY_TO_CODE[wallDate(d).weekday]!
 }
 
 // ── Parse incoming RRULE into internal state ──────────────────────────────────
@@ -92,7 +102,7 @@ function parseRule(rule: string | null) {
 
   monthDay.value = parts.BYMONTHDAY
     ? Number.parseInt(parts.BYMONTHDAY, 10)
-    : (dateRef && freq.value === 'MONTHLY' ? dateRef.getDate() : 1)
+    : (dateRef && freq.value === 'MONTHLY' ? wallDate(dateRef).day : 1)
 
   untilDate.value = parts.UNTIL ? parseUntil(parts.UNTIL) : null
 }
@@ -131,9 +141,9 @@ watch(() => props.modelValue, (val) => {
   parseRule(val)
 }, { immediate: true })
 
-// When the user picks a new event date, update BYDAY/BYMONTHDAY if they
-// haven't been explicitly customised (i.e. still match the old date's value).
-watch(() => props.eventDate, (newDate) => {
+// When the user picks a new event date or zone, update BYDAY/BYMONTHDAY if
+// they haven't been explicitly customised (i.e. still match the old date's value).
+watch([() => props.eventDate, () => props.timezone], ([newDate]) => {
   if (!newDate || freq.value === 'NONE')
     return
 
@@ -143,7 +153,7 @@ watch(() => props.eventDate, (newDate) => {
       selectedDays.value = [dayCodeFromDate(newDate)]
   }
   if (freq.value === 'MONTHLY') {
-    monthDay.value = newDate.getDate()
+    monthDay.value = wallDate(newDate).day
   }
 })
 
@@ -171,7 +181,7 @@ const freqModel = computed<FreqSelectOption[]>({
     // Derive smart defaults from the event date when switching frequency
     const dateRef = props.eventDate ?? null
     selectedDays.value = val === 'WEEKLY' && dateRef ? [dayCodeFromDate(dateRef)] : []
-    monthDay.value = val === 'MONTHLY' && dateRef ? dateRef.getDate() : 1
+    monthDay.value = val === 'MONTHLY' && dateRef ? wallDate(dateRef).day : 1
   },
 })
 

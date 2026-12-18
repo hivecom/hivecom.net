@@ -51,6 +51,7 @@ interface RpcEvent {
   recurrence_parent_id: number | null
   recurrence_exception: boolean
   excluded_dates: string[]
+  timezone: string
 }
 
 // ─── Signals & routing ────────────────────────────────────────────────────────

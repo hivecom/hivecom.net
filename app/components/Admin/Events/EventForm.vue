@@ -6,7 +6,8 @@ import { computed, onMounted, ref, watch } from 'vue'
 import EventFormFields from '@/components/Events/EventFormFields.vue'
 import ConfirmModal from '@/components/Shared/ConfirmModal.vue'
 import { STATIC_BUCKET_ID } from '@/lib/storageAssets'
-import { expandRecurringEvent } from '@/lib/utils/rrule'
+import { planSeriesFork } from '@/lib/utils/rrule'
+import { localTimeZone } from '@/lib/utils/timezone'
 
 const props = defineProps<{
   event: Tables<'events'> | null
@@ -47,6 +48,7 @@ const eventForm = ref({
   recurrence_rule: '' as string | null,
   recurrence_exception: false,
   excluded_dates: [] as string[],
+  timezone: 'UTC',
 })
 
 // Bridge computed: maps between full eventForm and EventFormFields' FormState
@@ -64,6 +66,7 @@ const eventFormFields = computed<FormState>({
     markdown: eventForm.value.markdown,
     recurrence_rule: eventForm.value.recurrence_rule ?? null,
     excluded_dates: eventForm.value.excluded_dates,
+    timezone: eventForm.value.timezone,
     games: eventForm.value.games,
   }),
   set: (val) => {
@@ -125,6 +128,7 @@ function updateFormData(newEvent: Tables<'events'> | null) {
       recurrence_rule: newEvent.recurrence_rule || '',
       recurrence_exception: newEvent.recurrence_exception ?? false,
       excluded_dates: newEvent.excluded_dates ?? [],
+      timezone: newEvent.timezone,
     }
   }
   else {
@@ -144,6 +148,7 @@ function updateFormData(newEvent: Tables<'events'> | null) {
       recurrence_rule: '',
       recurrence_exception: false,
       excluded_dates: [],
+      timezone: localTimeZone(),
     }
   }
 
@@ -176,6 +181,7 @@ function buildEventData() {
     recurrence_rule: (eventForm.value.recurrence_rule ?? '').trim() || null,
     recurrence_exception: eventForm.value.recurrence_exception,
     excluded_dates: eventForm.value.excluded_dates,
+    timezone: eventForm.value.timezone,
   }
 }
 
@@ -200,18 +206,20 @@ async function handleSubmit() {
   if (uploaded === false)
     return
 
-  // Fork detection: editing a recurring parent that has already started
+  const eventData = buildEventData()
+
+  // Fork detection: editing a recurring parent that has already started and
+  // still has occurrences ahead of it. A series that has ended saves in place.
   const onlyExclusionsChanged = scheduleSnapshot() === loadedSnapshot
   if (props.isEditMode && props.event && props.event.recurrence_rule && !onlyExclusionsChanged) {
-    const pastOccurrences = expandRecurringEvent(props.event, props.event.date, new Date())
-    if (pastOccurrences.length > 0) {
-      pendingEventData = buildEventData()
+    if (planSeriesFork(props.event, eventData) != null) {
+      pendingEventData = eventData
       showForkConfirm.value = true
       return
     }
   }
 
-  emit('save', buildEventData())
+  emit('save', eventData)
 }
 
 function doFork() {

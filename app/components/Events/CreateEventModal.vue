@@ -9,7 +9,8 @@ import { useEffectiveRole } from '@/composables/useEffectiveRole'
 import { forkEventSeries, rsvpEventOrganizer } from '@/lib/events'
 import { STATIC_BUCKET_ID } from '@/lib/storageAssets'
 import { messageFromError } from '@/lib/utils/common'
-import { expandRecurringEvent } from '@/lib/utils/rrule'
+import { planSeriesFork } from '@/lib/utils/rrule'
+import { localTimeZone } from '@/lib/utils/timezone'
 
 const props = defineProps<{
   event?: Tables<'events'> | null
@@ -39,6 +40,7 @@ const eventForm = ref<FormState>({
   markdown: '',
   recurrence_rule: null,
   excluded_dates: [],
+  timezone: 'UTC',
   games: [],
 })
 
@@ -87,6 +89,7 @@ function populateForm(event: Tables<'events'>) {
     markdown: event.markdown ?? '',
     recurrence_rule: event.recurrence_rule ?? null,
     excluded_dates: event.excluded_dates ?? [],
+    timezone: event.timezone,
     games: Array.isArray(event.games) ? (event.games as number[]) : [],
   }
 
@@ -108,6 +111,7 @@ function resetForm() {
     markdown: '',
     recurrence_rule: null,
     excluded_dates: [],
+    timezone: localTimeZone(),
     games: [],
   }
   isOfficial.value = false
@@ -175,6 +179,7 @@ function buildPayload() {
     markdown: eventForm.value.markdown.trim() || null,
     recurrence_rule: eventForm.value.recurrence_rule || null,
     excluded_dates: eventForm.value.excluded_dates,
+    timezone: eventForm.value.timezone,
     is_official: isPrivileged.value ? isOfficial.value : undefined,
     games: eventForm.value.games.length > 0 ? eventForm.value.games : null,
     modified_by: userId.value,
@@ -186,12 +191,11 @@ async function handleSubmit() {
   if (!isValid.value)
     return
 
-  // Fork detection: if editing a recurring event that has already had occurrences
+  // Fork detection: editing a recurring event that has already had occurrences
+  // and still has some ahead of it. A series that has ended saves in place.
   const onlyExclusionsChanged = scheduleSnapshot() === loadedSnapshot
   if (isEditMode.value && props.event && props.event.recurrence_rule && !onlyExclusionsChanged) {
-    const now = new Date()
-    const occurrences = expandRecurringEvent(props.event, new Date(props.event.date), now)
-    if (occurrences.length >= 1) {
+    if (planSeriesFork(props.event, buildPayload()) != null) {
       showForkConfirm.value = true
       return
     }
