@@ -84,6 +84,9 @@ const eventsLoading = ref(false)
 const playtimeCache = new Map<number, number>()
 const minutesPlayed = ref(0)
 
+// ── Chart gate cache ──────────────────────────────────────────────────────────
+const activityCache = new Map<number, boolean>()
+
 // ── Active chart window (driven by brush) ────────────────────────────────────
 const activePeriod = ref<MetricsPeriod>('14d')
 const activeWindow = ref<{ start: Date, end: Date } | null>(null)
@@ -258,6 +261,36 @@ async function loadPlaytime(gameId: number, window?: { start: Date, end: Date })
   minutesPlayed.value = result
 }
 
+// Whether anyone played it in the last 90 days, which decides if the chart
+// shows at all. The bucketed 90d history answered this too, but it ran into
+// the 8s statement timeout and left the chart hidden for good. The playtime
+// sum over the same range took about 300ms on prod.
+async function loadHadActivity(gameId: number): Promise<boolean> {
+  const cached = activityCache.get(gameId)
+  if (cached !== undefined)
+    return cached
+
+  // A failed check shows the chart. It has its own empty state, and a hidden
+  // chart can't be told apart from a game nobody played.
+  try {
+    const { data, error: rpcError } = await supabase.rpc('get_game_playtime_minutes', {
+      p_game_id: gameId,
+      p_since: new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString(),
+      p_until: new Date().toISOString(),
+    })
+
+    if (rpcError)
+      return true
+
+    const result = (data ?? 0) > 0
+    activityCache.set(gameId, result)
+    return result
+  }
+  catch {
+    return true
+  }
+}
+
 async function loadRecentEvents(gameId: number) {
   if (eventsCache.has(gameId)) {
     recentEvents.value = eventsCache.get(gameId) ?? []
@@ -405,7 +438,6 @@ watch(
       void loadRecentEvents(gameId)
       activePeriod.value = '14d'
       activeWindow.value = null
-      hadActivity.value = false
 
       // Both fetchers are async even on a warm cache, and that one render is
       // the difference between reopening a game to its numbers and reopening
@@ -436,10 +468,14 @@ watch(
           statsReady.value = true
       })
 
-      void fetchMetricsHistoryIsolated('90d').then((h) => {
-        if (!hadActivity.value)
-          hadActivity.value = h.some(e => (e.usersByGame?.[String(gameId)] ?? 0) > 0)
-      })
+      // Playtime in the last 14 days already answers the 90 day question.
+      hadActivity.value = activityCache.get(gameId) ?? (cachedPlaytime ?? 0) > 0
+      if (!hadActivity.value) {
+        void loadHadActivity(gameId).then((had) => {
+          if (statsRun === statsToken)
+            hadActivity.value = had
+        })
+      }
     }
   },
   { immediate: true },
